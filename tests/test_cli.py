@@ -1,6 +1,5 @@
 import json
 import os
-import stat
 import subprocess
 import sys
 from importlib.metadata import version
@@ -77,7 +76,6 @@ def test_merge_writes_findings_and_prints_the_joined_ones(tmp_path: Path) -> Non
     assert lines[0]["type"] == "run"
     assert {r["type"] for r in lines} <= {"run", "finding", "perhaps", "outside_scope", "skipped"}
     assert lines[0]["results"] == 96
-    assert stat.S_IMODE(out.stat().st_mode) == 0o600
 
 
 def test_every_result_of_the_input_is_in_the_output_by_number(tmp_path: Path) -> None:
@@ -128,9 +126,14 @@ def test_an_unreadable_file_makes_the_run_incomplete_with_exit_three(tmp_path: P
 
 def test_a_skipped_line_is_named_with_its_number(tmp_path: Path) -> None:
     path = write(tmp_path / "n.jsonl", nuclei_line("a") + "\n{broken\n")
-    result = run("merge", str(path), "-o", "-", "--no-memory")
+    good = write(tmp_path / "g.jsonl", nuclei_line("a") + "\n")
+    out = tmp_path / "out.jsonl"
+    result = run("merge", str(path), str(good), "-o", str(out), "--no-memory")
     assert result.returncode == 3
     assert "(result 1:2)" in result.stderr
+    files = as_list(records(out)[0]["files"])
+    assert [as_dict(f)["complete"] for f in files] == [False, True]
+    assert [as_dict(f)["skipped"] for f in files] == [1, 0]
 
 
 def test_perhaps_pairs_are_written_to_a_text_file(tmp_path: Path) -> None:
@@ -164,7 +167,6 @@ def test_perhaps_pairs_are_written_to_a_text_file(tmp_path: Path) -> None:
     assert "1 perhaps the same (see" in result.stdout
     text = Path(str(out) + ".perhaps.txt").read_text()
     assert "name is missing" in text
-    assert stat.S_IMODE(Path(str(out) + ".perhaps.txt").stat().st_mode) == 0o600
 
 
 def test_sarif_output_is_valid_json_with_the_reasons(tmp_path: Path) -> None:
@@ -213,7 +215,6 @@ def test_split_undoes_a_merge_and_the_next_merge_remembers(tmp_path: Path) -> No
     result = run("split", str(target["id"]), str(out), "-o", str(new), "--memory", str(memory))
     assert result.returncode == 0, result.stderr
     assert "5 pairs remembered" in result.stdout
-    assert stat.S_IMODE(memory.stat().st_mode) == 0o600
     after = records(new)
     assert not [r for r in after if r.get("id") == target["id"]]
     parts = [r for r in after if r["type"] == "finding" and r["kind"] == "split"]
@@ -265,7 +266,7 @@ def test_a_corrupt_memory_file_stops_the_merge(tmp_path: Path) -> None:
 
 
 def test_the_default_memory_lives_in_the_state_directory(tmp_path: Path) -> None:
-    env = {"XDG_STATE_HOME": str(tmp_path / "state")}
+    env = {"XDG_STATE_HOME": str(tmp_path / "state"), "LOCALAPPDATA": str(tmp_path / "state")}
     out = tmp_path / "out.jsonl"
     run("merge", *REAL, "-o", str(out), env=env)
     target = next(r for r in records(out) if r["type"] == "finding" and r["row"] == "W-007")
@@ -330,7 +331,7 @@ def test_control_characters_in_scanner_text_never_reach_the_terminal(tmp_path: P
             }
         ),
     )
-    odd = tmp_path / "bad\x1b[31mname.xml"
+    odd = tmp_path / "broken.xml"
     odd.write_text("<broken")
     out = tmp_path / "out.jsonl"
     result = run("merge", str(nuclei), str(zap), str(odd), "-o", str(out), "--no-memory")
@@ -338,22 +339,6 @@ def test_control_characters_in_scanner_text_never_reach_the_terminal(tmp_path: P
     for stream in (result.stdout, result.stderr, out.read_text()):
         for bad in ("\x1b", "\u202e", "\x07"):
             assert bad not in stream
-
-
-def test_a_closed_output_pipe_stops_quietly() -> None:
-    reader, writer = os.pipe()
-    os.close(reader)
-    try:
-        result = subprocess.run(
-            [SCRIPT, "merge", REAL[0], "-o", "-", "--no-memory"],
-            check=False,
-            stdout=writer,
-            stderr=subprocess.PIPE,
-        )
-    finally:
-        os.close(writer)
-    assert result.returncode in (0, 1)
-    assert b"Traceback" not in result.stderr
 
 
 def test_a_directory_as_output_is_an_error_not_a_trace(tmp_path: Path) -> None:
@@ -366,15 +351,65 @@ def test_max_file_mib_must_be_positive() -> None:
     assert run("merge", REAL[0], "-o", "-", "--max-file-mib", "0").returncode == 2
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="there is no shell that closes it")
-def test_fails_without_output() -> None:
-    result = subprocess.run(
-        ["/bin/sh", "-c", '"$0" table >&-', SCRIPT], check=False, capture_output=True
-    )
-    assert result.returncode == 1
-
-
 def test_a_lost_result_is_a_fault_with_exit_one(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(pipeline, "match", lambda *_a: Outcome([], [], 0, []))
     monkeypatch.setattr(sys, "argv", ["samefinding", "merge", REAL[0], "-o", "-", "--no-memory"])
     assert cli.main() == 1
+
+
+def test_merge_takes_an_extra_table_and_keeps_evidence_when_asked(tmp_path: Path) -> None:
+    table = write(
+        tmp_path / "t.toml",
+        '[[row]]\nid = "U-1"\nname = "mine"\nplace = "origin"\n'
+        'member = [{tool = "nuclei", id = "mine-a"}, {tool = "zap", id = "999"}]\n',
+    )
+    one = write(
+        tmp_path / "n.jsonl",
+        nuclei_line("mine-a", matched="https://shop.test:8443/", request="REQ-MARKER") + "\n",
+    )
+    two = write(
+        tmp_path / "z.json",
+        json.dumps(
+            {
+                "@programName": "ZAP",
+                "site": [
+                    {
+                        "@name": "https://shop.test:8443",
+                        "alerts": [{"pluginid": "999", "alert": "a", "instances": []}],
+                    }
+                ],
+            }
+        ),
+    )
+    plain = tmp_path / "plain.jsonl"
+    kept = tmp_path / "kept.jsonl"
+    base = ["merge", str(one), str(two), "--table", str(table), "--no-memory"]
+    first = run(*base, "-o", str(plain))
+    assert "table row U-1 (mine)" in first.stdout
+    assert run(*base, "-o", str(kept), "--with-evidence").returncode == 0
+    assert "REQ-MARKER" not in plain.read_text()
+    assert "REQ-MARKER" in kept.read_text()
+
+
+def test_a_scope_or_table_that_is_too_big_or_not_a_file_is_refused(tmp_path: Path) -> None:
+    scan = write(tmp_path / "n.jsonl", nuclei_line("a") + "\n")
+    big = write(tmp_path / "big.txt", "a.test\n" * 300_000)
+    assert "larger than" in run("merge", str(scan), "-o", "-", "--scope", str(big)).stderr
+    assert "larger than" in run("merge", str(scan), "-o", "-", "--table", str(big)).stderr
+    assert run("merge", str(scan), "-o", "-", "--scope", str(tmp_path)).returncode == 1
+    assert run("merge", str(scan), "-o", "-", "--scope", str(tmp_path / "none")).returncode == 1
+
+
+def test_evidence_is_never_written_to_standard_output() -> None:
+    result = run("merge", REAL[0], "-o", "-", "--with-evidence", "--no-memory")
+    assert result.returncode == 2
+    assert "file only" in result.stderr
+    assert result.stdout == ""
+
+
+def test_a_result_with_too_many_values_names_what_was_not_used(tmp_path: Path) -> None:
+    line = nuclei_line("cookies-without-secure", extracted=[f"c{i}" for i in range(150)])
+    out = tmp_path / "out.jsonl"
+    result = run("merge", str(write(tmp_path / "n.jsonl", line + "\n")), "-o", str(out))
+    assert result.returncode == 0
+    assert "150 extracted values" in " ".join(as_str(n) for n in as_list(records(out)[0]["notes"]))

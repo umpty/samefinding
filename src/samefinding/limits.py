@@ -12,7 +12,7 @@ class Limits:
     max_depth: int = 64
     max_nodes_per_record: int = 200_000
     max_children_kept: int = 10_000
-    max_results: int = 500_000
+    max_results: int = 300_000
     max_location_chars: int = 2048
     max_names_per_result: int = 100
     max_name_chars: int = 200

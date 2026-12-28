@@ -61,6 +61,7 @@ class Skip:
 class Parsed:
     claims: list[Claim]
     links: list[Link] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
 
 
 @dataclass(slots=True)

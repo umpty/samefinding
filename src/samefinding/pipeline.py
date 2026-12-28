@@ -23,6 +23,7 @@ READERS: dict[str, Reader] = {
 }
 TOOL_OF = {"nuclei": "nuclei", "zap-xml": "zap", "zap-json": "zap", "burp": "burp", "nmap": "nmap"}
 HEAD_BYTES = 65536
+MAX_NOTES = 50
 NO_HOST = "(no host)"
 HINTS = {"nuclei": "nuclei", "zap": None, "burp": "burp", "nmap": "nmap"}
 
@@ -87,6 +88,7 @@ class Sink:
     claims: list[Claim] = field(default_factory=list)
     links: list[Link] = field(default_factory=list)
     refs: set[str] = field(default_factory=set)
+    notes: list[str] = field(default_factory=list)
 
 
 def read_file(number: int, hint: str, path: str, request: Request, sink: Sink) -> FileReport:
@@ -143,6 +145,8 @@ def _consume(
         sink.refs.add(item.claims[0].ref)
         sink.claims.extend(item.claims)
         sink.links.extend(item.links)
+        if len(sink.notes) < MAX_NOTES:
+            sink.notes.extend(item.notes)
 
 
 def _scope_split(claims: list[Claim], scope: Scope) -> tuple[list[Claim], list[Outside]]:
@@ -187,7 +191,7 @@ def run(request: Request) -> Result:
     info.without_row = len(
         {u.claim.ref for f in outcome.findings for u in f.units if u.row is None}
     )
-    info.notes = outcome.notes
+    info.notes = [*sink.notes[:MAX_NOTES], *outcome.notes]
     seen = {u.claim.ref for f in outcome.findings for u in f.units}
     seen |= {r for o in info.outside for r in o.refs}
     if seen != sink.refs:

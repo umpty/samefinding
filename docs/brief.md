@@ -45,7 +45,7 @@ Python ([stack.md](https://github.com/umpty/handbook/blob/main/stack.md), step 3
 
 ## Non goals
 
-Scanning, reports with a layout, a server, a score of its own, a file for DefectDojo or scanfuse (SARIF is read by scanfuse), formats other than the four, joining results of a tool for which the table has no row, guessing.
+Scanning, reports with a layout, a server, a score of its own, a file for DefectDojo or scanfuse of its own (the SARIF output was read by scanfuse 1.5.0 when tried), formats other than the four, joining results of a tool for which the table has no row, guessing.
 
 ## Updates
 

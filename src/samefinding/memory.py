@@ -1,5 +1,6 @@
 import json
 import os
+import sys
 from pathlib import Path
 
 
@@ -12,8 +13,17 @@ PAIR = 2
 
 
 def default_path() -> Path:
-    base = os.environ.get("XDG_STATE_HOME")
-    root = Path(base) if base and Path(base).is_absolute() else Path.home() / ".local" / "state"
+    home = Path.home()
+    xdg = os.environ.get("XDG_STATE_HOME")
+    if sys.platform == "win32":
+        base = os.environ.get("LOCALAPPDATA")
+        root = Path(base) if base else home / "AppData" / "Local"
+    elif xdg and Path(xdg).is_absolute():
+        root = Path(xdg)
+    elif sys.platform == "darwin":
+        root = home / "Library" / "Application Support"
+    else:
+        root = home / ".local" / "state"
     return root / "samefinding" / "apart.json"
 
 

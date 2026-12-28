@@ -7,6 +7,14 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import BinaryIO
 
+SMALL_FILE_BYTES = 1 << 20
+READ_FLAGS = (
+    os.O_RDONLY
+    | getattr(os, "O_NONBLOCK", 0)
+    | getattr(os, "O_BINARY", 0)
+    | getattr(os, "O_CLOEXEC", 0)
+)
+
 
 class InputError(Exception):
     pass
@@ -49,7 +57,13 @@ def open_input(path: str, max_bytes: int) -> tuple[CountingReader, io.BufferedRe
         counting = CountingReader(sys.stdin.buffer, owned=False)
         return counting, io.BufferedReader(counting, buffer_size=1 << 20)
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | getattr(os, "O_CLOEXEC", 0))
+        fd = os.open(
+            path,
+            os.O_RDONLY
+            | getattr(os, "O_NONBLOCK", 0)
+            | getattr(os, "O_BINARY", 0)
+            | getattr(os, "O_CLOEXEC", 0),
+        )
     except OSError as error:
         raise InputError(f"cannot open {path}: {error.strerror}") from error
     try:
@@ -60,6 +74,29 @@ def open_input(path: str, max_bytes: int) -> tuple[CountingReader, io.BufferedRe
         raise
     counting = CountingReader(handle, owned=True)
     return counting, io.BufferedReader(counting, buffer_size=1 << 20)
+
+
+def read_small(path: Path, limit: int = SMALL_FILE_BYTES) -> str:
+    try:
+        fd = os.open(
+            path,
+            os.O_RDONLY
+            | getattr(os, "O_NONBLOCK", 0)
+            | getattr(os, "O_BINARY", 0)
+            | getattr(os, "O_CLOEXEC", 0),
+        )
+    except OSError as error:
+        raise InputError(f"cannot read {path}: {error.strerror}") from error
+    with os.fdopen(fd, "rb") as handle:
+        if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+            raise InputError(f"{path} is not a regular file")
+        raw = handle.read(limit + 1)
+    if len(raw) > limit:
+        raise InputError(f"{path} is larger than {limit} bytes")
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise InputError(f"{path} is not UTF-8 text") from error
 
 
 def write_private(path: Path, chunks: Iterable[bytes], *, replace: bool) -> None:

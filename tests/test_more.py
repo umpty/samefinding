@@ -1,9 +1,13 @@
+import signal
+import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 from tests.support import merge, write
 
-from samefinding import memory
+from samefinding import cli, memory
+from samefinding.fileio import InputError, read_small, write_private
 from samefinding.limits import Limits
 from samefinding.split import SplitError, read_records, rewrite
 from samefinding.table import Table, TableError, parse
@@ -164,3 +168,68 @@ def test_perhaps_lines_follow_a_split(tmp_path: Path) -> None:
     assert pairs == {frozenset(("p", "q"))}
     assert out.count('"type":"perhaps"') == 4
     assert '"F-1"' not in out
+
+
+def test_a_partly_written_output_leaves_nothing_behind(tmp_path: Path) -> None:
+    def chunks() -> Iterator[bytes]:
+        yield b"first"
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        write_private(tmp_path / "out.jsonl", chunks(), replace=False)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_read_small_refuses_big_files_pipes_and_binary(tmp_path: Path) -> None:
+    big = write(tmp_path / "big.txt", "x" * 100)
+    with pytest.raises(InputError, match="larger than"):
+        read_small(big, limit=10)
+    binary = tmp_path / "bin"
+    binary.write_bytes(b"\xff\xfe")
+    with pytest.raises(InputError, match="not UTF-8"):
+        read_small(binary)
+    with pytest.raises(InputError, match="cannot read"):
+        read_small(tmp_path / "none")
+
+
+def test_a_term_signal_ends_with_its_number_and_ctrl_c_with_130(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with pytest.raises(SystemExit) as stop:
+        cli._terminate(signal.SIGTERM, None)
+    assert stop.value.code == 128 + signal.SIGTERM
+
+    def interrupted(_args: object) -> int:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli, "_table", interrupted)
+    monkeypatch.setattr(sys, "argv", ["samefinding", "table"])
+    assert cli.main() == 128 + signal.SIGINT
+
+
+def test_two_runs_of_nmap_join_as_repeats_and_a_changed_state_does_not(tmp_path: Path) -> None:
+    first = write(tmp_path / "a.xml", NMAP)
+    second = write(tmp_path / "b.xml", NMAP.replace('state="open|filtered"', 'state="open"'))
+    result = merge(first, second)
+    by_id: dict[str, set[str]] = {}
+    for finding in result.outcome.findings:
+        for unit in finding.units:
+            by_id.setdefault(unit.claim.tool_id, set()).add(finding.id)
+    assert len(by_id["smb-os"]) == 1
+    assert len(by_id["http-vuln-cve2021-1234"]) == 1
+    states = sorted(
+        {
+            u.claim.state
+            for f in result.outcome.findings
+            for u in f.units
+            if u.claim.tool_id == "service"
+        }
+    )
+    assert states == ["closed", "open", "open|filtered"]
+    ports: dict[int | None, int] = {}
+    for finding in result.outcome.findings:
+        claim = finding.units[0].claim
+        if claim.tool_id == "service":
+            ports[claim.place.port] = ports.get(claim.place.port, 0) + 1
+    assert ports[8443] == 1
+    assert ports[22] == 2

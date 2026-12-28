@@ -93,7 +93,14 @@ def _claim(data: dict[str, object], ref: str, where: str, ctx: Ctx) -> Parsed | 
     address = as_str(data.get("ip"), 100)
     if place.host and address and is_ip(address) and not place.is_ip:
         links.append(Link(place.host, address))
-    return Parsed([claim], links)
+    notes = []
+    extracted = data.get("extracted-results")
+    if isinstance(extracted, list) and len(extracted) > limits.max_names_per_result:
+        notes.append(
+            f"result {ref} lists {len(extracted)} extracted values, "
+            f"only the first {limits.max_names_per_result} were used"
+        )
+    return Parsed([claim], links, notes)
 
 
 class _TooLargeError(Exception):

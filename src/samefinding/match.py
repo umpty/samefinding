@@ -7,6 +7,7 @@ from samefinding.table import Member, Row, Table
 
 POSITIVE = ("reported", "vulnerable", "open")
 MAX_PERHAPS_PER_UNIT = 20
+MAX_COMPARISONS = 5_000_000
 PAIR = 2
 MIN_TOOLS = 2
 
@@ -175,9 +176,10 @@ def _fill_keys(unit: Unit) -> None:
     missing: list[str] = []
     if unit.host is None:
         missing.append("host")
-    if place.port is None:
+    host_level = unit.claim.tool == "nmap" and unit.claim.where == "host script"
+    if place.port is None and not host_level:
         missing.append("port")
-    if kind in ("url", "param"):
+    if kind in ("url", "param") and unit.claim.tool != "nmap":
         rest.append(place.path or "")
         if place.path is None:
             missing.append("path")
@@ -198,6 +200,8 @@ class _Matcher:
         self.perhaps: dict[tuple[int, int], str] = {}
         self.cve_joined: set[int] = set()
         self.notes: list[str] = []
+        self.budget = MAX_COMPARISONS
+        self.rows: dict[int, set[str]] = {}
 
     def note_perhaps(self, a: Unit, b: Unit, reason: str) -> None:
         pair = (min(a.index, b.index), max(a.index, b.index))
@@ -250,11 +254,19 @@ class _Matcher:
             if unit.host is not None and unit.missing and unit.state_class == "pos":
                 self._compare_incomplete(unit, index[(unit.group, unit.host)])
             if unit.shares_address:
-                self._compare_shared(unit)
+                self._compare_shared(unit, index)
+        if self.budget <= 0:
+            self.notes.append(
+                f"comparing results with a missing part stopped after {MAX_COMPARISONS} "
+                "comparisons, so some doubts are not listed"
+            )
 
     def _compare_incomplete(self, unit: Unit, others: list[Unit]) -> None:
         count = 0
         for other in others:
+            if self.budget <= 0:
+                return
+            self.budget -= 1
             if other is unit or other.state_class != "pos":
                 continue
             if all(a == b or not a or not b for a, b in zip(unit.rest, other.rest, strict=False)):
@@ -272,29 +284,34 @@ class _Matcher:
                     )
                     return
 
-    def _compare_shared(self, unit: Unit) -> None:
+    def _compare_shared(self, unit: Unit, index: dict[tuple[str, str], list[Unit]]) -> None:
         names = set(unit.shares_address)
         count = 0
-        for other in self.units:
-            if (
-                other.group != unit.group
-                or other.host not in names
-                or other.state_class != unit.state_class
-                or other.rest != unit.rest
-                or other.missing
-            ):
-                continue
-            self.note_perhaps(
-                unit,
-                other,
-                f"address {unit.claim.place.host} serves {' and '.join(sorted(names))} in these "
-                "files, so it is not clear which one was scanned",
-            )
-            count += 1
-            if count >= MAX_PERHAPS_PER_UNIT:
-                return
+        for name in sorted(names):
+            for other in index.get((unit.group, name), []):
+                if self.budget <= 0:
+                    return
+                self.budget -= 1
+                if (
+                    other.state_class != unit.state_class
+                    or other.rest != unit.rest
+                    or other.missing
+                ):
+                    continue
+                self.note_perhaps(
+                    unit,
+                    other,
+                    f"address {unit.claim.place.host} serves {' and '.join(sorted(names))} in "
+                    "these files, so it is not clear which one was scanned",
+                )
+                count += 1
+                if count >= MAX_PERHAPS_PER_UNIT:
+                    return
 
     def join_cve(self) -> None:
+        for unit in self.units:
+            if unit.row is not None:
+                self.rows.setdefault(self.sets.find(unit.index), set()).add(unit.row.id)
         buckets: dict[tuple[str, str, int], list[Unit]] = defaultdict(list)
         for unit in self.units:
             place = unit.claim.place
@@ -322,22 +339,18 @@ class _Matcher:
             return
         first = members[0]
         for unit in members[1:]:
-            rows = {u.row.id for u in self._component(first) if u.row} | {
-                u.row.id for u in self._component(unit) if u.row
-            }
+            ra, rb = self.sets.find(first.index), self.sets.find(unit.index)
+            rows = self.rows.get(ra, set()) | self.rows.get(rb, set())
             if len(rows) > 1:
                 self.note_perhaps(
                     first, unit, "same CVE, but the table puts them in different rows"
                 )
             elif self.sets.union(first.index, unit.index):
+                self.rows[self.sets.find(first.index)] = rows
                 self.cve_joined.add(unit.index)
                 self.cve_joined.add(first.index)
             else:
                 self.note_perhaps(first, unit, "an earlier split keeps these two apart")
-
-    def _component(self, unit: Unit) -> list[Unit]:
-        root = self.sets.find(unit.index)
-        return [u for u in self.units if self.sets.find(u.index) == root]
 
 
 def _finding_key(units: list[Unit], kind: str) -> str:

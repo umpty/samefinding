@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from importlib.resources import files
 from pathlib import Path
 
+from samefinding.fileio import InputError, read_small
 from samefinding.model import TOOLS
 
 PLACES = ("origin", "cookie", "url", "param")
@@ -115,8 +116,8 @@ def load_with(extra: Path | None) -> Table:
     if extra is None:
         return table
     try:
-        text = extra.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as error:
-        raise TableError(f"cannot read the table {extra}: {error}") from error
+        text = read_small(extra)
+    except InputError as error:
+        raise TableError(f"cannot read the table: {error}") from error
     rows, _version = parse(text)
     return table.extended(rows)

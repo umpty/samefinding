@@ -48,7 +48,7 @@ samefinding table
 
 - `--scope FILE` lists the hosts you may test, one per line: a name, an address, a network such as `198.51.100.0/24`, or `*.example.test`. Results for other hosts are not joined and are listed as outside the scope. A result without a host is outside too.
 - Requests, responses and evidence are left out of the output. `--with-evidence` keeps them. Every file the tool writes is readable by its owner only, and an existing file is never overwritten without `--replace`.
-- `split` undoes one join, writes a new file and remembers it: later runs keep those results apart. The memory is a file in the state directory (`$XDG_STATE_HOME/samefinding/apart.json`), or `--memory FILE`. `--no-memory` ignores it.
+- `split` undoes one join, writes a new file and remembers it: later runs keep those results apart. The memory is a file `samefinding/apart.json` in the state directory (`$XDG_STATE_HOME`, else `~/.local/state`, `~/Library/Application Support` on macOS, `%LOCALAPPDATA%` on Windows), or `--memory FILE`. `--no-memory` ignores it.
 - `--table FILE` adds rows to the table. The format is in [docs/table.md](docs/table.md). The output format is in [docs/output.md](docs/output.md).
 - `--max-file-mib N` is the largest input file (256 by default). A ZAP report in JSON is read whole up to 64 MiB, bigger ones must be given as XML.
 

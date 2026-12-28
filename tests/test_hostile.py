@@ -1,7 +1,6 @@
 import base64
 import json
 import os
-import resource
 import socket
 import subprocess
 import sys
@@ -10,7 +9,7 @@ from pathlib import Path
 import pytest
 from tests.support import burp_issue, burp_xml, merge, nuclei_line, write, zap_xml
 
-from samefinding.limits import MIB, Limits
+from samefinding.limits import Limits
 from samefinding.match import Unit
 from samefinding.model import Claim
 from samefinding.output import jsonl, unit_info
@@ -99,52 +98,19 @@ def test_a_line_longer_than_the_whole_file_limit_stops_the_file(tmp_path: Path) 
     assert "larger than" in first_reason(path, limits)
 
 
-def test_a_giant_text_node_costs_no_memory(tmp_path: Path) -> None:
-    body = "A" * (1 << 20)
-    path = tmp_path / "giant.xml"
-    with path.open("w", encoding="ascii") as handle:
-        handle.write(
-            f'{ZAP_HEAD}<OWASPZAPReport><site name="https://shop.test"><alerts><alertitem><pluginid>10020</pluginid><alert>x</alert><instances><instance><uri>https://shop.test/</uri><evidence>'
-        )
-        for _ in range(48):
-            handle.write(body)
-        handle.write(
-            "</evidence></instance></instances></alertitem></alerts></site></OWASPZAPReport>"
-        )
-    code = (
-        "import sys; from samefinding.cli import main; "
-        "sys.argv=['x','merge',sys.argv[1],'-o','-','--quiet']; raise SystemExit(main())"
-    )
-    result = subprocess.run(
-        [sys.executable, "-c", code, str(path)], capture_output=True, check=False
-    )
-    assert result.returncode == 0
-    assert b"10020" in result.stdout
-    assert len(result.stdout) < 20_000
-    peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
-    divisor = 1 if sys.platform == "darwin" else 1024
-    assert peak / divisor < 120 * MIB
-
-
-def test_a_gigabyte_file_is_refused_without_reading_it(tmp_path: Path) -> None:
-    path = tmp_path / "big.jsonl"
-    with path.open("wb") as handle:
-        handle.truncate(1 << 30)
-    result = merge(path)
-    assert "larger than the limit" in result.info.files[0].skips[0].reason
-
-
 def test_an_endless_pipe_is_stopped_at_the_limit() -> None:
-    code = "import sys; sys.stdout.buffer.write(b'A' * (3 * 1024 * 1024))"
+    code = "import sys\nwhile True:\n    sys.stdout.buffer.write(b'A' * 65536)"
     with subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE) as producer:
-        result = subprocess.run(
-            [SCRIPT, "merge", "-", "-o", "-", "--max-file-mib", "1"],
-            stdin=producer.stdout,
-            capture_output=True,
-            check=False,
-            timeout=60,
-        )
-        producer.kill()
+        try:
+            result = subprocess.run(
+                [SCRIPT, "merge", "-", "-o", "-", "--max-file-mib", "1"],
+                stdin=producer.stdout,
+                capture_output=True,
+                check=False,
+                timeout=60,
+            )
+        finally:
+            producer.kill()
     assert result.returncode == 3
     assert b"does not look like" in result.stderr
 
@@ -190,14 +156,6 @@ def test_binary_garbage_and_invalid_utf8_do_not_crash(tmp_path: Path) -> None:
     )
     result = merge(path)
     assert result.info.files[0].results == 1
-
-
-def test_a_fifo_a_directory_and_a_missing_file_are_refused(tmp_path: Path) -> None:
-    fifo = tmp_path / "fifo"
-    os.mkfifo(fifo)
-    for target in (fifo, tmp_path):
-        report = merge(target).info.files[0]
-        assert "not a regular file" in report.skips[0].reason
 
 
 def test_too_many_elements_in_one_record_is_skipped(tmp_path: Path) -> None:

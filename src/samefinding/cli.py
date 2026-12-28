@@ -2,11 +2,12 @@ import argparse
 import errno
 import importlib
 import os
+import signal
 import sys
 from pathlib import Path
 
 from samefinding import memory
-from samefinding.fileio import InputError, write_private
+from samefinding.fileio import InputError, read_small, write_private
 from samefinding.limits import MIB, Limits
 from samefinding.match import Finding
 from samefinding.output import jsonl, perhaps_text, sarif
@@ -192,55 +193,57 @@ def _summary(result: Result, output: str, stream: object) -> list[str]:
     return lines
 
 
-def _merge(args: argparse.Namespace) -> int:
+def _request(args: argparse.Namespace) -> Request | int:
     if args.max_file_mib < 1:
         _problem("--max-file-mib must be at least 1")
         return 2
-    limits = Limits(max_file_bytes=args.max_file_mib * MIB)
+    if args.with_evidence and args.output == "-":
+        _problem("--with-evidence writes to a file only: evidence can hold passwords and cookies")
+        return 2
     try:
         table = load_with(args.table)
-        scope = Scope.parse(args.scope.read_text(encoding="utf-8")) if args.scope else None
-        memory_path = args.memory or memory.default_path()
-        apart = set() if args.no_memory else memory.load(memory_path)
-    except (TableError, ScopeError, memory.MemoryFileError) as error:
+        scope = Scope.parse(read_small(args.scope)) if args.scope else None
+        apart = set() if args.no_memory else memory.load(args.memory or memory.default_path())
+    except (TableError, ScopeError, memory.MemoryFileError, InputError) as error:
         _problem(str(error))
         return 1
-    except (OSError, UnicodeDecodeError) as error:
-        _problem(f"cannot read {args.scope}: {error}")
-        return 1
-    request = Request(
-        _inputs(args.files), limits, table, apart, scope, args.with_evidence, _version()
-    )
-    try:
-        result = run(request)
-    except InternalError as error:
-        _problem(str(error))
-        return 1
-    result.info.remembered = len(apart)
-    to_stdout = args.output == "-"
+    limits = Limits(max_file_bytes=args.max_file_mib * MIB)
+    return Request(_inputs(args.files), limits, table, apart, scope, args.with_evidence, _version())
+
+
+def _write(result: Result, args: argparse.Namespace) -> None:
     chunks = (
         jsonl(result.info, result.outcome.findings, result.outcome.perhaps)
         if args.format == "jsonl"
         else sarif(result.info, result.outcome.findings)
     )
+    if args.output == "-":
+        for chunk in chunks:
+            sys.stdout.buffer.write(chunk)
+        sys.stdout.buffer.flush()
+        return
+    out = Path(args.output)
+    write_private(out, chunks, replace=args.replace)
+    if result.outcome.perhaps:
+        write_private(
+            out.with_name(out.name + ".perhaps.txt"),
+            perhaps_text(result.outcome.perhaps, result.titles),
+            replace=args.replace,
+        )
+
+
+def _merge(args: argparse.Namespace) -> int:
+    request = _request(args)
+    if isinstance(request, int):
+        return request
     try:
-        if to_stdout:
-            for chunk in chunks:
-                sys.stdout.buffer.write(chunk)
-            sys.stdout.buffer.flush()
-        else:
-            out = Path(args.output)
-            write_private(out, chunks, replace=args.replace)
-            if result.outcome.perhaps:
-                write_private(
-                    out.with_name(out.name + ".perhaps.txt"),
-                    perhaps_text(result.outcome.perhaps, result.titles),
-                    replace=args.replace,
-                )
-    except InputError as error:
+        result = run(request)
+        result.info.remembered = len(request.apart)
+        _write(result, args)
+    except (InternalError, InputError) as error:
         _problem(str(error))
         return 1
-    return _finish(result, args.output, quiet=args.quiet, to_stdout=to_stdout)
+    return _finish(result, args.output, quiet=args.quiet, to_stdout=args.output == "-")
 
 
 def _finish(result: Result, output: str, *, quiet: bool, to_stdout: bool) -> int:
@@ -297,15 +300,22 @@ def _table(args: argparse.Namespace) -> int:
     return 0
 
 
+def _terminate(signum: int, _frame: object) -> None:
+    raise SystemExit(128 + signum)
+
+
 def main() -> int:
     if sys.stdout is None:
         sys.exit(f"{PROGRAM}: there is no standard output")
     args = _parser().parse_args()
+    signal.signal(signal.SIGTERM, _terminate)
     try:
         try:
             code = {"merge": _merge, "split": _split, "table": _table}[args.command](args)
         finally:
             sys.stdout.flush()
+    except KeyboardInterrupt:
+        return 128 + signal.SIGINT
     except OSError as error:
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         if error.errno != CLOSED_PIPE:
