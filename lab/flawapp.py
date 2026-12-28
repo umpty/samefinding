@@ -81,7 +81,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.load_cert_chain(CERT, KEY)
     server = http.server.ThreadingHTTPServer(("0.0.0.0", 8443), Handler)  # noqa: S104  # reason: it runs in a container of its own
     server.socket = context.wrap_socket(server.socket, server_side=True)

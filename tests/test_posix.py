@@ -1,6 +1,5 @@
 import json
 import os
-import resource
 import stat
 import subprocess
 import sys
@@ -16,6 +15,7 @@ from samefinding.limits import MIB
 ZAP_HEAD = '<?xml version="1.0"?>'
 
 if sys.platform != "win32":
+    import resource
 
     def test_a_giant_text_node_costs_no_memory(tmp_path: Path) -> None:
         body = "A" * (1 << 20)
