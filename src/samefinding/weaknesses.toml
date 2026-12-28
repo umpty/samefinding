@@ -1,0 +1,337 @@
+version = 1
+
+[[row]]
+id = "W-001"
+name = "Cookie without Secure flag"
+place = "cookie"
+member = [
+  { tool = "zap", id = "10011" },
+  { tool = "nuclei", id = "cookies-without-secure" },
+  { tool = "burp", id = "0x00500200" },
+]
+
+[[row]]
+id = "W-002"
+name = "Cookie without HttpOnly flag"
+place = "cookie"
+member = [
+  { tool = "zap", id = "10010" },
+  { tool = "nuclei", id = "cookies-without-httponly" },
+  { tool = "burp", id = "0x00500600" },
+]
+
+[[row]]
+id = "W-003"
+name = "Cookie without SameSite attribute"
+place = "cookie"
+member = [
+  { tool = "zap", id = "10054", variant = "10054-1" },
+  { tool = "nuclei", id = "missing-cookie-samesite-strict", strength = "perhaps", why = "the nuclei template reports a SameSite value that is not Strict, ZAP reports an absent attribute" },
+]
+
+[[row]]
+id = "W-004"
+name = "Strict-Transport-Security header missing"
+place = "origin"
+member = [
+  { tool = "zap", id = "10035" },
+  { tool = "nuclei", id = "http-missing-security-headers", variant = "strict-transport-security" },
+  { tool = "burp", id = "0x01000300", strength = "perhaps", why = "Burp reports HSTS that is not enforced, which is not necessarily an absent header" },
+]
+
+[[row]]
+id = "W-005"
+name = "Clickjacking protection missing"
+place = "origin"
+member = [
+  { tool = "zap", id = "10020" },
+  { tool = "nuclei", id = "http-missing-security-headers", variant = "x-frame-options" },
+  { tool = "burp", id = "0x005009a0", strength = "perhaps", why = "Burp reports a frameable response as a potential problem, ZAP reports the missing header" },
+]
+
+[[row]]
+id = "W-006"
+name = "X-Content-Type-Options header missing"
+place = "origin"
+member = [
+  { tool = "zap", id = "10021" },
+  { tool = "nuclei", id = "http-missing-security-headers", variant = "x-content-type-options" },
+]
+
+[[row]]
+id = "W-007"
+name = "Content-Security-Policy header missing"
+place = "origin"
+member = [
+  { tool = "zap", id = "10038" },
+  { tool = "nuclei", id = "http-missing-security-headers", variant = "content-security-policy" },
+]
+
+[[row]]
+id = "W-008"
+name = "Permissions-Policy header missing"
+place = "origin"
+member = [
+  { tool = "zap", id = "10063" },
+  { tool = "nuclei", id = "http-missing-security-headers", variant = "permissions-policy" },
+]
+
+[[row]]
+id = "W-009"
+name = "Cross-Origin-Embedder-Policy header missing"
+place = "origin"
+member = [
+  { tool = "zap", id = "90004", variant = "90004-2" },
+  { tool = "nuclei", id = "http-missing-security-headers", variant = "cross-origin-embedder-policy" },
+]
+
+[[row]]
+id = "W-010"
+name = "Cross-Origin-Opener-Policy header missing"
+place = "origin"
+member = [
+  { tool = "zap", id = "90004", variant = "90004-3" },
+  { tool = "nuclei", id = "http-missing-security-headers", variant = "cross-origin-opener-policy" },
+]
+
+[[row]]
+id = "W-011"
+name = "Directory listing enabled"
+place = "url"
+member = [
+  { tool = "zap", id = "0" },
+  { tool = "zap", id = "10033" },
+  { tool = "nuclei", id = "dir-listing" },
+  { tool = "nuclei", id = "directory-listing" },
+  { tool = "burp", id = "0x00600100" },
+]
+
+[[row]]
+id = "W-012"
+name = "Environment file readable"
+place = "url"
+member = [
+  { tool = "nuclei", id = "laravel-env" },
+  { tool = "nuclei", id = "codeigniter-env" },
+  { tool = "nuclei", id = "generic-env" },
+  { tool = "zap", id = "40034" },
+]
+
+[[row]]
+id = "W-013"
+name = "SQL injection"
+place = "param"
+member = [
+  { tool = "zap", id = "40018" },
+  { tool = "zap", id = "40019" },
+  { tool = "zap", id = "40020" },
+  { tool = "zap", id = "40021" },
+  { tool = "zap", id = "40022" },
+  { tool = "zap", id = "40027" },
+  { tool = "nuclei", id = "sqli-error-based" },
+  { tool = "burp", id = "0x00100200" },
+]
+
+[[row]]
+id = "W-014"
+name = "Cross-site scripting, reflected"
+place = "param"
+member = [
+  { tool = "zap", id = "40012" },
+  { tool = "nuclei", id = "reflected-xss" },
+  { tool = "burp", id = "0x00200300" },
+]
+
+[[row]]
+id = "W-015"
+name = "Cross-site scripting, stored"
+place = "param"
+member = [
+  { tool = "zap", id = "40014" },
+  { tool = "zap", id = "40016" },
+  { tool = "zap", id = "40017" },
+  { tool = "burp", id = "0x00200100" },
+]
+
+[[row]]
+id = "W-016"
+name = "Cross-site scripting, DOM based"
+place = "param"
+member = [
+  { tool = "zap", id = "40026" },
+  { tool = "burp", id = "0x00200310" },
+]
+
+[[row]]
+id = "W-017"
+name = "Open redirect"
+place = "param"
+member = [
+  { tool = "zap", id = "20019" },
+  { tool = "nuclei", id = "open-redirect" },
+  { tool = "nuclei", id = "open-redirect-bypass" },
+  { tool = "burp", id = "0x00500100" },
+]
+
+[[row]]
+id = "W-018"
+name = "CRLF injection"
+place = "param"
+member = [
+  { tool = "zap", id = "40003" },
+  { tool = "nuclei", id = "crlf-injection" },
+  { tool = "burp", id = "0x00200200" },
+]
+
+[[row]]
+id = "W-019"
+name = "OS command injection"
+place = "param"
+member = [
+  { tool = "zap", id = "90020" },
+  { tool = "nuclei", id = "unix-command-injection" },
+  { tool = "burp", id = "0x00100100" },
+]
+
+[[row]]
+id = "W-020"
+name = "Path traversal"
+place = "param"
+member = [
+  { tool = "zap", id = "6" },
+  { tool = "burp", id = "0x00100300" },
+]
+
+[[row]]
+id = "W-021"
+name = "Server side template injection"
+place = "param"
+member = [
+  { tool = "zap", id = "90035" },
+  { tool = "zap", id = "90036" },
+  { tool = "burp", id = "0x00101080" },
+]
+
+[[row]]
+id = "W-022"
+name = "XML external entity injection"
+place = "param"
+member = [
+  { tool = "zap", id = "90023" },
+  { tool = "burp", id = "0x00100400" },
+]
+
+[[row]]
+id = "W-023"
+name = "Cross-site request forgery"
+place = "url"
+member = [
+  { tool = "zap", id = "10202", strength = "perhaps", why = "ZAP reports a form without a token, Burp reports a request that can be forged" },
+  { tool = "burp", id = "0x00200700" },
+]
+
+[[row]]
+id = "W-024"
+name = "Password field with autocomplete"
+place = "url"
+member = [
+  { tool = "zap", id = "10012" },
+  { tool = "burp", id = "0x00500800" },
+]
+
+[[row]]
+id = "W-025"
+name = "Script included from another domain"
+place = "url"
+member = [
+  { tool = "zap", id = "10017" },
+  { tool = "burp", id = "0x00500500" },
+]
+
+[[row]]
+id = "W-026"
+name = "Private IP address disclosed"
+place = "url"
+member = [
+  { tool = "zap", id = "2" },
+  { tool = "burp", id = "0x00600300" },
+]
+
+[[row]]
+id = "W-027"
+name = "Session token in URL"
+place = "url"
+member = [
+  { tool = "zap", id = "3" },
+  { tool = "burp", id = "0x00500700" },
+]
+
+[[row]]
+id = "W-028"
+name = "Content type not specified"
+place = "url"
+member = [
+  { tool = "zap", id = "10019" },
+  { tool = "burp", id = "0x00800500" },
+]
+
+[[row]]
+id = "W-029"
+name = "Mixed content on a secure page"
+place = "url"
+member = [
+  { tool = "zap", id = "10040" },
+  { tool = "burp", id = "0x01000400" },
+]
+
+[[row]]
+id = "W-030"
+name = "HTTP TRACE method enabled"
+place = "origin"
+member = [
+  { tool = "nuclei", id = "http-trace" },
+  { tool = "burp", id = "0x00500a00" },
+]
+
+[[row]]
+id = "W-031"
+name = "robots.txt file present"
+place = "url"
+member = [
+  { tool = "nuclei", id = "robots-txt" },
+  { tool = "nuclei", id = "robots-txt-endpoint" },
+  { tool = "burp", id = "0x00600600" },
+]
+
+[[row]]
+id = "W-032"
+name = "Backup file disclosed"
+place = "url"
+member = [
+  { tool = "zap", id = "10095" },
+  { tool = "burp", id = "0x006000d8" },
+]
+
+[[row]]
+id = "W-033"
+name = "X-Powered-By header discloses the platform"
+place = "origin"
+member = [
+  { tool = "zap", id = "10037" },
+]
+
+[[row]]
+id = "W-034"
+name = "Server header discloses the version"
+place = "origin"
+member = [
+  { tool = "zap", id = "10036" },
+]
+
+[[row]]
+id = "W-035"
+name = "Cross-domain misconfiguration (CORS header)"
+place = "origin"
+member = [
+  { tool = "zap", id = "10098" },
+]

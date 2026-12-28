@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE nmaprun>
+<?xml-stylesheet href="file:///usr/bin/../share/nmap/nmap.xsl" type="text/xsl"?>
+<!-- Nmap 7.98 scan initiated Mon Dec 28 21:27:34 2026 as: /usr/bin/nmap -sV -p 8443 -&#45;script default,vuln,http-cookie-flags,http-headers,ssl-cert -oX - shop.test -->
+<nmaprun scanner="nmap" args="/usr/bin/nmap -sV -p 8443 --script default,vuln,http-cookie-flags,http-headers,ssl-cert -oX - shop.test" start="1798493254" startstr="Mon Dec 28 21:27:34 2026" version="7.98" xmloutputversion="1.05">
+<scaninfo type="syn" protocol="tcp" numservices="1" services="8443"/>
+<verbose level="0"/>
+<debugging level="0"/>
+<hosthint><status state="up" reason="arp-response" reason_ttl="0"/>
+<address addr="192.168.144.2" addrtype="ipv4"/>
+<address addr="02:42:C0:A8:90:02" addrtype="mac"/>
+<hostnames>
+<hostname name="shop.test" type="user"/>
+</hostnames>
+</hosthint>
+<host starttime="1798493265" endtime="1798493308"><status state="up" reason="arp-response" reason_ttl="0"/>
+<address addr="192.168.144.2" addrtype="ipv4"/>
+<address addr="02:42:C0:A8:90:02" addrtype="mac"/>
+<hostnames>
+<hostname name="shop.test" type="user"/>
+<hostname name="sf-app.sf-lab" type="PTR"/>
+</hostnames>
+<ports><port protocol="tcp" portid="8443"><state state="open" reason="syn-ack" reason_ttl="64"/><service name="http" extrainfo="PHP 5.6.40" tunnel="ssl" method="probed" conf="10"><cpe>cpe:/a:php:php:5.6.40</cpe></service><script id="http-stored-xss" output="Couldn&apos;t find any stored XSS vulnerabilities."/><script id="http-dombased-xss" output="Couldn&apos;t find any DOM based XSS."/><script id="ssl-date" output="TLS randomness does not represent time"></script><script id="http-vuln-cve2014-3704" output="ERROR: Script execution failed (use -d to debug)"/><script id="http-aspnet-debug" output="ERROR: Script execution failed (use -d to debug)"/><script id="http-csrf" output="Couldn&apos;t find any CSRF vulnerabilities."/><script id="ssl-cert" output="Subject: commonName=shop.test&#xa;Not valid before: 2026-12-28T21:22:29&#xa;Not valid after:  2026-12-30T21:22:29"><table key="subject">
+<elem key="commonName">shop.test</elem>
+</table>
+<table key="issuer">
+<elem key="commonName">shop.test</elem>
+</table>
+<table key="pubkey">
+<elem key="type">rsa</elem>
+<elem key="bits">2048</elem>
+<elem key="modulus">shortened</elem>
+<elem key="exponent">65537</elem>
+</table>
+<table key="extensions">
+<table>
+<elem key="name">X509v3 Subject Key Identifier</elem>
+<elem key="value">0A:92:10:23:69:04:B1:C9:40:13:90:B9:6E:0A:58:81:60:43:FD:CD</elem>
+</table>
+<table>
+<elem key="name">X509v3 Authority Key Identifier</elem>
+<elem key="value">0A:92:10:23:69:04:B1:C9:40:13:90:B9:6E:0A:58:81:60:43:FD:CD</elem>
+</table>
+<table>
+<elem key="name">X509v3 Basic Constraints</elem>
+<elem key="value">CA:TRUE</elem>
+<elem key="critical">true</elem>
+</table>
+</table>
+<elem key="sig_algo">sha256WithRSAEncryption</elem>
+<table key="validity">
+<elem key="notBefore">2026-12-28T21:22:29</elem>
+<elem key="notAfter">2026-12-30T21:22:29</elem>
+</table>
+<elem key="md5">b614f3720c3ef7259d76015b5f14b01f</elem>
+<elem key="sha1">908fce9c5941e7ea87c1474139195b0ceab799b6</elem>
+<elem key="sha256">051792b05f1c84b74dacd81f26f79f880f29c2e2c4b6c25c8554068d3e885f75</elem>
+<elem key="pem">shortened</elem>
+</script></port>
+</ports>
+<times srtt="56" rttvar="3765" to="100000"/>
+</host>
+<runstats><finished time="1798493308" timestr="Mon Dec 28 21:28:28 2026" summary="Nmap done at Mon Dec 28 21:28:28 2026; 1 IP address (1 host up) scanned in 53.97 seconds" elapsed="53.97" exit="success"/><hosts up="1" down="0" total="1"/>
+</runstats>
+</nmaprun>
