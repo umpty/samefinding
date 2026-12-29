@@ -11,6 +11,7 @@ from samefinding.text import clip
 from samefinding.xmlstream import Event, Node, ReadError, Spec, stream
 
 _STATE = re.compile(r"\b(NOT VULNERABLE|LIKELY VULNERABLE|VULNERABLE)\b")
+_NOTHING = re.compile(r"^(Couldn't find any|No .{0,60} (found|detected))", re.IGNORECASE)
 _STATES = {
     "NOT VULNERABLE": "not-vulnerable",
     "LIKELY VULNERABLE": "likely",
@@ -27,7 +28,10 @@ def _script_state(script: Node) -> str:
             text += " " + elem.text
     match = _STATE.search(text.upper())
     if match is None:
-        return "error" if text.strip().upper().startswith("ERROR") else "reported"
+        head = text.strip().upper()
+        if head.startswith("ERROR"):
+            return "error"
+        return "not-found" if _NOTHING.match(text.strip()) else "reported"
     return _STATES[match.group(1)]
 
 
@@ -105,29 +109,60 @@ def _script_claim(script: Node, place: Place, ref: str, where: str, ctx: Ctx) ->
     )
 
 
+def _outside(event: Event, ref: str) -> Skip | None:
+    node = event.node
+    if node.tag in ("prescript", "postscript"):
+        return Skip(ref, f"the {node.tag} block holds results that belong to no host", fatal=False)
+    if node.tag == "host" and node.attrs.get("timedout") == "true":
+        return Skip(ref, "a host timed out, so its results are partial")
+    return None
+
+
+def _items(event: Event, ref: str, ctx: Ctx) -> Parsed | Skip:
+    if event.broken:
+        return Skip(ref, event.broken)
+    place, links = _host(event, ctx.limits)
+    if place.host is None:
+        return Skip(ref, "the host has no usable address or name")
+    if event.node.tag == "port":
+        return Parsed(_port_claims(event, place, ref, ctx), links)
+    claims = [
+        _script_claim(s, place, ref, "host script", ctx) for s in event.node.findall("script")
+    ]
+    if claims:
+        return Parsed(claims, links)
+    return Skip(ref, "the host script block holds no script", fatal=False)
+
+
 def read(handle: BufferedReader, ctx: Ctx) -> Iterator[Parsed | Skip]:
     count = 0
-    spec = Spec("nmaprun", frozenset({"port", "hostscript"}), keep=frozenset({"hostnames"}))
+    finished = False
+    spec = Spec(
+        "nmaprun",
+        frozenset({"port", "hostscript"}),
+        closes=frozenset({"host", "prescript", "postscript", "finished"}),
+        keep=frozenset({"hostnames"}),
+    )
     try:
         for event in stream(handle, spec, ctx.limits):
-            count += 1
-            ref = f"{ctx.file_no}:{count}"
-            if event.broken:
-                yield Skip(ref, event.broken)
+            if event.kind == "close" and event.node.tag == "finished":
+                finished = True
+                if event.node.attrs.get("exit", "success") != "success":
+                    yield Skip(f"{ctx.file_no}:end", "the scan did not finish with success")
                 continue
-            place, links = _host(event, ctx.limits)
-            if place.host is None:
-                yield Skip(ref, "the host has no usable address or name")
-            elif event.node.tag == "port":
-                yield Parsed(_port_claims(event, place, ref, ctx), links)
-            else:
-                claims = [
-                    _script_claim(s, place, ref, "host script", ctx)
-                    for s in event.node.findall("script")
-                ]
-                if claims:
-                    yield Parsed(claims, links)
-                else:
-                    yield Skip(ref, "the host script block holds no script", fatal=False)
+            ref = f"{ctx.file_no}:{count + 1}"
+            if event.kind == "close":
+                skip = _outside(event, ref)
+                if skip is not None:
+                    count += 1
+                    yield skip
+                continue
+            count += 1
+            yield _items(event, ref, ctx)
+        if not finished:
+            reason = (
+                "the file has no finished element: the scan did not finish or the file is cut off"
+            )
+            yield Skip(f"{ctx.file_no}:end", reason)
     except ReadError as error:
         yield Skip(f"{ctx.file_no}:{count + 1}", f"{error}; nothing after this point was read")

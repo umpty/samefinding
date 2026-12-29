@@ -2,6 +2,7 @@ version = 1
 
 [[row]]
 id = "W-001"
+source = "run"
 name = "Cookie without Secure flag"
 place = "cookie"
 member = [
@@ -12,6 +13,7 @@ member = [
 
 [[row]]
 id = "W-002"
+source = "run"
 name = "Cookie without HttpOnly flag"
 place = "cookie"
 member = [
@@ -25,32 +27,35 @@ id = "W-003"
 name = "Cookie without SameSite attribute"
 place = "cookie"
 member = [
-  { tool = "zap", id = "10054", variant = "10054-1" },
+  { tool = "zap", id = "10054", variant = "10054-1", title = "Cookie without SameSite Attribute" },
   { tool = "nuclei", id = "missing-cookie-samesite-strict", strength = "perhaps", why = "the nuclei template reports a SameSite value that is not Strict, ZAP reports an absent attribute" },
 ]
 
 [[row]]
 id = "W-004"
+source = "run"
 name = "Strict-Transport-Security header missing"
 place = "origin"
 member = [
-  { tool = "zap", id = "10035" },
+  { tool = "zap", id = "10035", variant = "10035-1", title = "Strict-Transport-Security Header Not Set" },
   { tool = "nuclei", id = "http-missing-security-headers", variant = "strict-transport-security" },
   { tool = "burp", id = "0x01000300", strength = "perhaps", why = "Burp reports HSTS that is not enforced, which is not necessarily an absent header" },
 ]
 
 [[row]]
 id = "W-005"
+source = "run"
 name = "Clickjacking protection missing"
 place = "origin"
 member = [
-  { tool = "zap", id = "10020" },
+  { tool = "zap", id = "10020", variant = "10020-1", title = "Missing Anti-clickjacking Header" },
   { tool = "nuclei", id = "http-missing-security-headers", variant = "x-frame-options" },
   { tool = "burp", id = "0x005009a0", strength = "perhaps", why = "Burp reports a frameable response as a potential problem, ZAP reports the missing header" },
 ]
 
 [[row]]
 id = "W-006"
+source = "run"
 name = "X-Content-Type-Options header missing"
 place = "origin"
 member = [
@@ -60,37 +65,41 @@ member = [
 
 [[row]]
 id = "W-007"
+source = "run"
 name = "Content-Security-Policy header missing"
 place = "origin"
 member = [
-  { tool = "zap", id = "10038" },
+  { tool = "zap", id = "10038", variant = "10038-1", title = "Content Security Policy (CSP) Header Not Set" },
   { tool = "nuclei", id = "http-missing-security-headers", variant = "content-security-policy" },
 ]
 
 [[row]]
 id = "W-008"
+source = "run"
 name = "Permissions-Policy header missing"
 place = "origin"
 member = [
-  { tool = "zap", id = "10063" },
+  { tool = "zap", id = "10063", variant = "10063-1", title = "Permissions Policy Header Not Set" },
   { tool = "nuclei", id = "http-missing-security-headers", variant = "permissions-policy" },
 ]
 
 [[row]]
 id = "W-009"
+source = "run"
 name = "Cross-Origin-Embedder-Policy header missing"
 place = "origin"
 member = [
-  { tool = "zap", id = "90004", variant = "90004-2" },
+  { tool = "zap", id = "90004", variant = "90004-2", title = "Cross-Origin-Embedder-Policy Header Missing or Invalid" },
   { tool = "nuclei", id = "http-missing-security-headers", variant = "cross-origin-embedder-policy" },
 ]
 
 [[row]]
 id = "W-010"
+source = "run"
 name = "Cross-Origin-Opener-Policy header missing"
 place = "origin"
 member = [
-  { tool = "zap", id = "90004", variant = "90004-3" },
+  { tool = "zap", id = "90004", variant = "90004-3", title = "Cross-Origin-Opener-Policy Header Missing or Invalid" },
   { tool = "nuclei", id = "http-missing-security-headers", variant = "cross-origin-opener-policy" },
 ]
 
@@ -119,6 +128,7 @@ member = [
 
 [[row]]
 id = "W-013"
+source = "run"
 name = "SQL injection"
 place = "param"
 member = [
@@ -129,11 +139,13 @@ member = [
   { tool = "zap", id = "40022" },
   { tool = "zap", id = "40027" },
   { tool = "nuclei", id = "sqli-error-based" },
+  { tool = "nuclei", id = "time-based-sqli" },
   { tool = "burp", id = "0x00100200" },
 ]
 
 [[row]]
 id = "W-014"
+source = "run"
 name = "Cross-site scripting, reflected"
 place = "param"
 member = [
@@ -148,8 +160,6 @@ name = "Cross-site scripting, stored"
 place = "param"
 member = [
   { tool = "zap", id = "40014" },
-  { tool = "zap", id = "40016" },
-  { tool = "zap", id = "40017" },
   { tool = "burp", id = "0x00200100" },
 ]
 
@@ -159,15 +169,17 @@ name = "Cross-site scripting, DOM based"
 place = "param"
 member = [
   { tool = "zap", id = "40026" },
+  { tool = "nuclei", id = "dom-xss" },
   { tool = "burp", id = "0x00200310" },
 ]
 
 [[row]]
 id = "W-017"
+source = "run"
 name = "Open redirect"
 place = "param"
 member = [
-  { tool = "zap", id = "20019" },
+  { tool = "zap", id = "20019", variant = "20019-1", title = "External Redirect" },
   { tool = "nuclei", id = "open-redirect" },
   { tool = "nuclei", id = "open-redirect-bypass" },
   { tool = "burp", id = "0x00500100" },
@@ -185,11 +197,13 @@ member = [
 
 [[row]]
 id = "W-019"
+source = "run"
 name = "OS command injection"
 place = "param"
 member = [
   { tool = "zap", id = "90020" },
   { tool = "nuclei", id = "unix-command-injection" },
+  { tool = "zap", id = "90037" },
   { tool = "burp", id = "0x00100100" },
 ]
 
@@ -198,7 +212,9 @@ id = "W-020"
 name = "Path traversal"
 place = "param"
 member = [
-  { tool = "zap", id = "6" },
+  { tool = "nuclei", id = "linux-lfi-fuzz" },
+  { tool = "nuclei", id = "lfi-keyed" },
+  { tool = "zap", id = "6", variant = "6-5", title = "Path Traversal" },
   { tool = "burp", id = "0x00100300" },
 ]
 
@@ -209,6 +225,7 @@ place = "param"
 member = [
   { tool = "zap", id = "90035" },
   { tool = "zap", id = "90036" },
+  { tool = "nuclei", id = "reflection-ssti" },
   { tool = "burp", id = "0x00101080" },
 ]
 
@@ -218,6 +235,7 @@ name = "XML external entity injection"
 place = "param"
 member = [
   { tool = "zap", id = "90023" },
+  { tool = "nuclei", id = "generic-xxe" },
   { tool = "burp", id = "0x00100400" },
 ]
 
@@ -231,18 +249,9 @@ member = [
 ]
 
 [[row]]
-id = "W-024"
-name = "Password field with autocomplete"
-place = "url"
-member = [
-  { tool = "zap", id = "10012" },
-  { tool = "burp", id = "0x00500800" },
-]
-
-[[row]]
 id = "W-025"
 name = "Script included from another domain"
-place = "url"
+place = "param"
 member = [
   { tool = "zap", id = "10017" },
   { tool = "burp", id = "0x00500500" },
@@ -325,7 +334,7 @@ id = "W-034"
 name = "Server header discloses the version"
 place = "origin"
 member = [
-  { tool = "zap", id = "10036" },
+  { tool = "zap", id = "10036", variant = "10036-2", title = "Server Leaks Version Information via \"Server\" HTTP Response Header Field" },
 ]
 
 [[row]]

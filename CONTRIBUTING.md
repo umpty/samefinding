@@ -18,4 +18,8 @@ runs the lint, tests and audit of CI. `make fmt` formats. A change is ready when
 
 `tests/data` holds result files of the real scanners (nuclei 3.11.1, ZAP 2.17.1, nmap 7.98) against the small application in `lab/flawapp.py`, made with `lab/run.sh OUTPUT_DIR`. A run does not give the same files twice: what nuclei finds in one run differs from the next, so the files in `tests/data` are one real run and not what the script gives today. The certificate and the key text in the nmap file were shortened, and one option was taken out of its recorded command line, so that the spelling check passes. `burp-public-sample.xml` is a public sample of the DefectDojo project (BSD-3-Clause, see `NOTICES`). No licensed Burp was available, so the rest of the Burp tests use files built in the tests from the public DTD.
 
-`python bench/compare.py bench/truth.json SCANFUSE_REPORT FILE...` scores the result against the hand made labels. `python bench/budgets.py` measures the budgets.
+`tests/data/names` holds the lists of the tools that the table is held against: the rule ids of ZAP 2.17.1 (`zap-full-scan.py -g`), the template ids of nuclei-templates (main, 29 December 2026, without the 32 ids whose names the spelling check refuses) and the issue types of PortSwigger. Refresh them when a row is added for a newer version of a tool.
+
+`lab/measure.sh NAME IMAGE PORT PATH OUTPUT_DIR` scans a practice application with the real scanners, and `bench/scanfuse.sh REPORT FILE...` makes the scanfuse 1.5.0 report for the same files. `python bench/compare.py ARCHIVE...` counts the weaknesses that two tools saw and how samefinding and scanfuse put them together, for the archives in `bench/data`. `python bench/budgets.py` measures the budgets.
+
+The test of the SARIF output fetches the official schema from a pinned commit of the OASIS repository (and checks its hash), so that a copy of it is not kept here. Offline it is skipped, in CI it must run.

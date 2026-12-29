@@ -8,6 +8,14 @@ ASCII_LAST = 126
 IPNetwork = ipaddress.IPv4Network | ipaddress.IPv6Network
 
 
+def _is_network(text: str) -> bool:
+    try:
+        ipaddress.ip_network(text, strict=False)
+    except ValueError:
+        return False
+    return True
+
+
 class ScopeError(Exception):
     pass
 
@@ -37,6 +45,12 @@ class Scope:
                     raise ScopeError(f"line {number}: {entry!r} is not a usable wildcard")
                 suffixes.append(suffix)
                 continue
+            if "://" in entry or ("/" in entry and not _is_network(entry)):
+                raise ScopeError(
+                    f"line {number}: {entry!r} must be a name, an address or a network, not a URL"
+                )
+            if ":" in entry and not _is_network(entry):
+                raise ScopeError(f"line {number}: {entry!r} must not name a port")
             if "*" in entry:
                 raise ScopeError(f"line {number}: only a leading '*.' is allowed")
             try:

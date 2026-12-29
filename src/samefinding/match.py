@@ -1,5 +1,5 @@
 import hashlib
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 
 from samefinding.model import SEVERITIES, UNKNOWN, Claim, Link, severity_rank
@@ -8,6 +8,10 @@ from samefinding.table import Member, Row, Table
 POSITIVE = ("reported", "vulnerable", "open")
 MAX_PERHAPS_PER_UNIT = 20
 MAX_COMPARISONS = 5_000_000
+MAX_HEADS = 20
+ID_LENGTH = 8
+MAX_UNMATCHED = 50
+MAX_EXAMINED = 200
 PAIR = 2
 MIN_TOOLS = 2
 
@@ -28,6 +32,8 @@ class Unit:
     group: str
     rest: tuple[str, ...] = ()
     missing: tuple[str, ...] = ()
+    extra: str = ""
+    extra_names: tuple[str, ...] = ()
 
     @property
     def shown_name(self) -> str | None:
@@ -35,7 +41,7 @@ class Unit:
             return None
         if self.row is not None and self.row.place in ("cookie", "param"):
             return self.name
-        if self.row is None and self.claim.name_kind in ("parameter", "cookie"):
+        if self.row is None and self.claim.name_kind != "extracted":
             return self.name
         return None
 
@@ -67,6 +73,7 @@ class Outcome:
     perhaps: list[Perhaps]
     unplaced: int
     notes: list[str]
+    unmatched: list[tuple[str, str, int]] = field(default_factory=list)
 
 
 class _Sets:
@@ -120,12 +127,12 @@ def _build_units(claims: list[Claim], table: Table, links: list[Link]) -> list[U
         names_of[link.address].add(link.name)
     units: list[Unit] = []
     for claim in claims:
-        found = table.lookup(claim.tool, claim.tool_id, claim.variant)
+        found = table.lookup(claim.tool, claim.tool_id, claim.variant, claim.title)
         row, member = found or (None, None)
         names: list[str | None]
         usable = list(claim.names)
         if row is not None and row.place == "cookie":
-            usable = usable if claim.name_kind in ("unknown", "cookie") else []
+            usable = usable if claim.name_kind in ("unknown", "cookie", "extracted") else []
             names = list(dict.fromkeys(usable)) or [None]
         elif row is not None and row.place == "param":
             usable = usable if claim.name_kind in ("unknown", "parameter") else []
@@ -160,7 +167,7 @@ def _build_units(claims: list[Claim], table: Table, links: list[Link]) -> list[U
                     host=host,
                     via=via,
                     shares_address=shares,
-                    fingerprint=claim.fingerprint(name),
+                    fingerprint="",
                     state_class=_state_class(claim.state),
                     weak=_weak_reason(member, claim.state),
                     group=group,
@@ -187,10 +194,17 @@ def _fill_keys(unit: Unit) -> None:
         rest.append(unit.name or "")
         if unit.name is None:
             missing.append("name")
+    others = [(n, d) for n, d in place.query if n != unit.name]
+    if kind in ("url", "param"):
+        unit.extra = "&".join(f"{n}={d}" for n, d in others)
+        unit.extra_names = tuple(n for n, _d in others)
     if unit.row is None:
         rest.append(unit.claim.method)
+        rest.append(unit.extra)
     unit.rest = tuple(rest)
     unit.missing = tuple(missing)
+    parts = [unit.claim.tool, unit.claim.tool_id, unit.claim.variant, unit.host or "", *rest]
+    unit.fingerprint = hashlib.sha256("\x1f".join(parts).encode()).hexdigest()[:16]
 
 
 class _Matcher:
@@ -201,6 +215,7 @@ class _Matcher:
         self.cve_joined: set[int] = set()
         self.notes: list[str] = []
         self.budget = MAX_COMPARISONS
+        self.cut_noted = False
         self.rows: dict[int, set[str]] = {}
 
     def note_perhaps(self, a: Unit, b: Unit, reason: str) -> None:
@@ -218,32 +233,52 @@ class _Matcher:
 
     def _join_bucket(self, members: list[Unit]) -> None:
         schemes = {u.claim.place.scheme for u in members if u.claim.place.scheme}
-        subgroups: dict[tuple[str, str], list[Unit]] = defaultdict(list)
+        methods = {u.claim.method for u in members if u.claim.method}
+        subgroups: dict[tuple[str, str, str, str], list[Unit]] = defaultdict(list)
         for unit in members:
             scheme = (unit.claim.place.scheme or "?") if len(schemes) > 1 else ""
+            method = (unit.claim.method or "?") if len(methods) > 1 else ""
             weak = (
                 f"{unit.claim.tool}:{unit.claim.tool_id}:{unit.claim.variant}:{unit.weak}"
                 if unit.weak
                 else "S"
             )
-            subgroups[(weak, scheme)].append(unit)
+            subgroups[(weak, scheme, method, unit.extra)].append(unit)
+        heads: list[Unit] = []
         for subgroup in subgroups.values():
-            first = subgroup[0]
-            leftovers = [u for u in subgroup[1:] if not self.sets.union(first.index, u.index)]
-            for unit in leftovers:
-                self.note_perhaps(first, unit, "an earlier split keeps these two apart")
-        heads = [sub[0] for sub in subgroups.values()]
-        for i, a in enumerate(heads):
-            for b in heads[i + 1 :]:
-                self.note_perhaps(a, b, self._why_subgroups(a, b, schemes))
+            groups: list[list[Unit]] = []
+            for unit in subgroup:
+                for group in groups:
+                    if self.sets.union(group[0].index, unit.index):
+                        break
+                else:
+                    groups.append([unit])
+            heads.extend(group[0] for group in groups)
+            for group in groups[1:]:
+                self.note_perhaps(groups[0][0], group[0], "an earlier split keeps these two apart")
+        if len(heads) > MAX_HEADS:
+            self.notes.append(
+                f"result {heads[0].claim.ref}: more than {MAX_HEADS} variants of one place, "
+                "not all doubts are listed"
+            )
+        for i, a in enumerate(heads[:MAX_HEADS]):
+            for b in heads[i + 1 : MAX_HEADS]:
+                self.note_perhaps(a, b, self._why_subgroups(a, b, schemes, methods))
 
     @staticmethod
-    def _why_subgroups(a: Unit, b: Unit, schemes: set[str]) -> str:
+    def _why_subgroups(a: Unit, b: Unit, schemes: set[str], methods: set[str]) -> str:
         if a.weak or b.weak:
             return a.weak or b.weak
+        reasons = []
+        if a.extra != b.extra:
+            names = sorted(set(a.extra_names) | set(b.extra_names))
+            shown = ", ".join(names) if names else "none"
+            reasons.append(f"the other parameters of the query differ in name or value ({shown})")
+        if len(methods) > 1 and a.claim.method != b.claim.method:
+            reasons.append("the methods differ or one is not given")
         if len(schemes) > 1:
-            return "one of them does not say http or https, and both are used on this port"
-        return "not enough shared detail"
+            reasons.append("one of them does not say http or https, and both are used on this port")
+        return "; ".join(reasons) or "not enough shared detail"
 
     def perhaps_incomplete(self) -> None:
         index: dict[tuple[str, str], list[Unit]] = defaultdict(list)
@@ -263,7 +298,13 @@ class _Matcher:
 
     def _compare_incomplete(self, unit: Unit, others: list[Unit]) -> None:
         count = 0
-        for other in others:
+        if len(others) > MAX_EXAMINED and not self.cut_noted:
+            self.cut_noted = True
+            self.notes.append(
+                f"comparing results with a missing part looked at the first {MAX_EXAMINED} "
+                "results of each group only"
+            )
+        for other in others[:MAX_EXAMINED]:
             if self.budget <= 0:
                 return
             self.budget -= 1
@@ -462,19 +503,39 @@ def match(
     _assign_ids(findings)
     perhaps = _perhaps_list(matcher, root_of)
     unplaced = sum(1 for u in units if u.host is None)
-    return Outcome(findings, perhaps, unplaced, matcher.notes)
+    return Outcome(findings, perhaps, unplaced, matcher.notes, _unmatched(units))
+
+
+def _unmatched(units: list[Unit]) -> list[tuple[str, str, int]]:
+    seen: dict[str, tuple[str, str]] = {}
+    for unit in units:
+        if unit.row is None:
+            seen.setdefault(unit.claim.ref, (unit.claim.tool, unit.claim.tool_id))
+    counts = Counter(seen.values())
+    ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+    return [(tool, tool_id, count) for (tool, tool_id), count in ranked[:MAX_UNMATCHED]]
 
 
 def _assign_ids(findings: list[Finding]) -> None:
-    findings.sort(key=lambda f: (-severity_rank(f.severity), f.key))
+    shared = Counter(f.key for f in findings)
+    keyed = [
+        (f, min(f"{u.fingerprint}{u.claim.place.text()}{u.claim.ref}" for u in f.units))
+        for f in findings
+    ]
+    keyed.sort(key=lambda pair: (-severity_rank(pair[0].severity), pair[0].key, pair[1]))
     taken: set[str] = set()
-    for finding in findings:
-        digest = hashlib.sha256(finding.key.encode()).hexdigest()
-        length = 8
-        while f"F-{digest[:length]}" in taken:
-            length += 2
-        finding.id = f"F-{digest[:length]}"
-        taken.add(finding.id)
+    counters: Counter[str] = Counter()
+    for finding, tie in keyed:
+        seed = finding.key if shared[finding.key] == 1 else f"{finding.key}\x00{tie}"
+        while True:
+            counters[seed] += 1
+            text = seed if counters[seed] == 1 else f"{seed}\x00{counters[seed]}"
+            name = f"F-{hashlib.sha256(text.encode()).hexdigest()[:ID_LENGTH]}"
+            if name not in taken:
+                break
+        finding.id = name
+        taken.add(name)
+    findings[:] = [finding for finding, _tie in keyed]
 
 
 def _perhaps_list(matcher: _Matcher, root_of: dict[int, Finding]) -> list[Perhaps]:

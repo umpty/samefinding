@@ -6,7 +6,7 @@ Recognises the same finding in the result files of several security scanners and
 
 Not released yet.
 
-It reads nuclei, ZAP, Burp and nmap files and nothing else: it opens no connection and starts no program. A table that people check says which template of nuclei, which rule of ZAP and which issue type of Burp are the same weakness. Two results are joined only when the table says so and the place is the same. When the table or the place leaves a doubt, the pair is listed as "perhaps" with its reason, and not joined.
+It reads nuclei, ZAP, Burp and nmap files and nothing else: it opens no connection and starts no program. A table that people check says which template of nuclei, which rule (and which variant of it) of ZAP and which issue type of Burp are the same weakness. Two results are joined only when the table says so and the page, the parameter and the kind of the name agree. When the table or the place leaves a doubt, the pair is listed as "perhaps" with its reason, and not joined. A result that is in no row of the table is not compared with other tools, and the output lists which ones those are, by tool and id.
 
 ## Install and update
 
@@ -32,7 +32,7 @@ F-3034d061  [critical]  SQL injection   https://shop.test:8443  param 'id'
 20 results have no row in the table, so they are only joined with repeats of themselves (see: samefinding table)
 ```
 
-That is the output on the files in `tests/data`, made by the real scanners against a small application of our own (`lab/`). `out.jsonl` holds every finding with the number of every result in it, `out.jsonl.perhaps.txt` the pairs that may be the same.
+That is the output on the files in `tests/data`, made by the real scanners against a small application of our own (`lab/`). It is one example and not a measurement. `out.jsonl` holds every finding with the number of every result in it, `out.jsonl.perhaps.txt` the pairs that may be the same.
 
 The format of a file is found by looking at it. When that fails, or when you want to be sure, name the tool: `nuclei=scan.txt`. `-` reads standard input.
 
@@ -47,16 +47,26 @@ samefinding table
 ```
 
 - `--scope FILE` lists the hosts you may test, one per line: a name, an address, a network such as `198.51.100.0/24`, or `*.example.test`. Results for other hosts are not joined and are listed as outside the scope. A result without a host is outside too.
-- Requests, responses and evidence are left out of the output. `--with-evidence` keeps them. Every file the tool writes is readable by its owner only, and an existing file is never overwritten without `--replace`.
+- Requests, responses and evidence are left out of the output, and so are the values of cookies, headers, parameters and path parameters: only names are kept, in one place when a file is read. `--with-evidence` keeps requests, responses and evidence in a file, never on standard output. Every file the tool writes is readable by its owner only, and an existing file is never overwritten without `--replace`.
 - `split` undoes one join, writes a new file and remembers it: later runs keep those results apart. The memory is a file `samefinding/apart.json` in the state directory (`$XDG_STATE_HOME`, else `~/.local/state`, `~/Library/Application Support` on macOS, `%LOCALAPPDATA%` on Windows), or `--memory FILE`. `--no-memory` ignores it.
 - `--table FILE` adds rows to the table. The format is in [docs/table.md](docs/table.md). The output format is in [docs/output.md](docs/output.md).
 - `--max-file-mib N` is the largest input file (256 by default). A ZAP report in JSON is read whole up to 64 MiB, bigger ones must be given as XML.
 
+Results of two moments (a port open in one file and closed in the other, vulnerable and then not) stay separate findings, and nothing links them.
+
 Exit codes: 0 done, 1 failed, 2 wrong usage, 3 done but something could not be read. Everything that was not read is named on standard error and is in the output as a `skipped` record, also with `--quiet`.
+
+## How well it joins
+
+On the scans of two applications (a small one of our own and VulnerableApp: 133 results, 15 weaknesses that two of nuclei, ZAP and nmap saw) it put each of the 15 into one finding, and scanfuse 1.5.0 none; no finding of samefinding held two kinds of weakness, and one finding of scanfuse held five (the headers of one nuclei template). Those are two small sets that I labelled by kind, page and parameter, so they show that the idea works and not how often: [docs/brief.md](docs/brief.md) has the table per kind and `bench/compare.py` repeats it.
+
+## What the table covers
+
+The table has 34 rows. 13 of them were seen joining two tools in a real run, and 21 stand on the lists and manuals of the tools only. `samefinding table` says which is which.
 
 ## What it does not do
 
-It does not scan, make reports, run a server or score. Results of a tool for which the table has no row are never joined with another tool. Some of the table comes from lists and not from a real run: see [docs/table.md](docs/table.md).
+It does not scan, make reports, run a server or score. Results of a tool for which the table has no row are not joined with another tool, except by the same CVE on the same service. Some of the table comes from lists and not from a real run: see [docs/table.md](docs/table.md).
 
 ## Development
 

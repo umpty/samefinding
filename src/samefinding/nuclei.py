@@ -4,7 +4,7 @@ from collections.abc import Iterator
 from dataclasses import replace
 from io import BufferedReader
 
-from samefinding.fields import as_dict, as_str, cves_in, nuclei_severity, str_list
+from samefinding.fields import as_dict, as_str, clean_name, cves_in, nuclei_severity, str_list
 from samefinding.limits import Limits
 from samefinding.model import Claim, Ctx, Link, Parsed, Skip
 from samefinding.place import Place, is_ip, parse_place
@@ -48,9 +48,11 @@ def _claim(data: dict[str, object], ref: str, where: str, ctx: Ctx) -> Parsed | 
     classification = as_dict(info.get("classification"))
     cve_ids = " ".join(str_list(classification.get("cve-id"), limits))
     place = _place(data, limits)
-    names = str_list(data.get("extracted-results"), limits)
-    name_kind = "unknown"
-    fuzzed = as_str(data.get("fuzzing_parameter"), limits.max_name_chars)
+    names = tuple(
+        n for n in (clean_name(v) for v in str_list(data.get("extracted-results"), limits)) if n
+    )
+    name_kind = "extracted"
+    fuzzed = clean_name(as_str(data.get("fuzzing_parameter"), limits.max_name_chars))
     if fuzzed:
         names = (fuzzed,)
         name_kind = {
@@ -62,7 +64,7 @@ def _claim(data: dict[str, object], ref: str, where: str, ctx: Ctx) -> Parsed | 
     evidence = None
     if ctx.keep:
         evidence = clip(
-            " | ".join(names)
+            " | ".join(str_list(data.get("extracted-results"), limits))
             + "\n"
             + as_str(data.get("request"), 4000)
             + "\n"

@@ -103,10 +103,13 @@ def read_file(number: int, hint: str, path: str, request: Request, sink: Sink) -
         kind = _choose(hint, handle.peek(HEAD_BYTES)[:HEAD_BYTES])
         if kind is None:
             report.complete = False
-            what = f"as {hint}" if hint else "as any known format (nuclei, zap, burp, nmap)"
-            reason = (
-                f"the file does not look like {what}; name the tool first, for example nuclei=FILE"
-            )
+            if hint:
+                reason = f"the file does not look like the output of {hint}"
+            else:
+                reason = (
+                    "the file does not look like any known format (nuclei, zap, burp, nmap); "
+                    "name the tool first, for example nuclei=FILE"
+                )
             report.skips.append(Skip(f"{number}:0", reason))
         else:
             report.tool = TOOL_OF[kind]
@@ -145,8 +148,9 @@ def _consume(
         sink.refs.add(item.claims[0].ref)
         sink.claims.extend(item.claims)
         sink.links.extend(item.links)
-        if len(sink.notes) < MAX_NOTES:
-            sink.notes.extend(item.notes)
+        sink.notes.extend(
+            n for n in item.notes if n not in sink.notes and len(sink.notes) < MAX_NOTES
+        )
 
 
 def _scope_split(claims: list[Claim], scope: Scope) -> tuple[list[Claim], list[Outside]]:
@@ -188,6 +192,7 @@ def run(request: Request) -> Result:
         inside, info.outside = _scope_split(sink.claims, request.scope)
     outcome = match(inside, sink.links, request.table, request.apart)
     info.unplaced = outcome.unplaced
+    info.unmatched = outcome.unmatched
     info.without_row = len(
         {u.claim.ref for f in outcome.findings for u in f.units if u.row is None}
     )

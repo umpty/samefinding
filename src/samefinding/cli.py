@@ -25,6 +25,7 @@ EXIT_EPILOG = (
 )
 MAX_PROBLEMS = 20
 SHOWN = 25
+SHOWN_UNMATCHED = 5
 
 
 class _Version(argparse.Action):
@@ -127,7 +128,7 @@ def _inputs(files: list[str]) -> list[tuple[str, str]]:
 
 
 def _problem(text: str) -> None:
-    sys.stderr.write(f"{PROGRAM}: {text}\n")
+    sys.stderr.write(f"{PROGRAM}: {safe(text, 1000)}\n")
 
 
 def _describe(finding: Finding) -> list[str]:
@@ -182,8 +183,13 @@ def _summary(result: Result, output: str, stream: object) -> list[str]:
     if info.without_row and len({f.tool for f in info.files}) > 1:
         lines.append(
             f"{info.without_row} results have no row in the table, so they are only joined "
-            "with repeats of themselves (see: samefinding table)"
+            "with repeats of themselves or by the same CVE (see: samefinding table). Most often:"
         )
+        lines.extend(
+            f"      {t} {safe(i, 80)}  {c}" for t, i, c in info.unmatched[:SHOWN_UNMATCHED]
+        )
+    if info.notes:
+        lines.append(f"{len(info.notes)} notes about limits and partial lists are in the output")
     if outcome.unplaced:
         lines.append(f"{outcome.unplaced} results name no host and were not compared")
     ignored = sum(1 for f in info.files for s in f.skips if not s.fatal)
@@ -215,7 +221,7 @@ def _write(result: Result, args: argparse.Namespace) -> None:
     chunks = (
         jsonl(result.info, result.outcome.findings, result.outcome.perhaps)
         if args.format == "jsonl"
-        else sarif(result.info, result.outcome.findings)
+        else sarif(result.info, result.outcome.findings, result.outcome.perhaps)
     )
     if args.output == "-":
         for chunk in chunks:
@@ -223,19 +229,40 @@ def _write(result: Result, args: argparse.Namespace) -> None:
         sys.stdout.buffer.flush()
         return
     out = Path(args.output)
+    side = out.with_name(out.name + ".perhaps.txt")
+    if result.outcome.perhaps and side.exists() and not args.replace:
+        raise InputError(f"{side} exists already, use --replace to overwrite it")
     write_private(out, chunks, replace=args.replace)
     if result.outcome.perhaps:
         write_private(
-            out.with_name(out.name + ".perhaps.txt"),
-            perhaps_text(result.outcome.perhaps, result.titles),
-            replace=args.replace,
+            side, perhaps_text(result.outcome.perhaps, result.titles), replace=args.replace
         )
+    elif side.exists():
+        if args.replace:
+            side.unlink()
+        else:
+            _problem(f"{side} is older and belongs to another run, there are no doubts in this one")
+
+
+def _is_input(output: str, inputs: list[tuple[str, str]]) -> bool:
+    if output == "-":
+        return False
+    for _hint, path in inputs:
+        try:
+            if path != "-" and Path(output).exists() and Path(output).samefile(path):
+                return True
+        except OSError:
+            continue
+    return False
 
 
 def _merge(args: argparse.Namespace) -> int:
     request = _request(args)
     if isinstance(request, int):
         return request
+    if _is_input(args.output, request.inputs):
+        _problem("the output file is one of the input files")
+        return 2
     try:
         result = run(request)
         result.info.remembered = len(request.apart)
@@ -255,7 +282,7 @@ def _finish(result: Result, output: str, *, quiet: bool, to_stdout: bool) -> int
     if not missing:
         return 0
     for report, skip in missing[:MAX_PROBLEMS]:
-        _problem(f"{safe(report.path)}: {safe(skip.reason, 300)} (result {safe(skip.ref)})")
+        _problem(f"{report.path}: {skip.reason} (result {skip.ref})")
     if len(missing) > MAX_PROBLEMS:
         _problem(
             f"{len(missing) - MAX_PROBLEMS} more problems are in the skipped records of the output"
@@ -292,7 +319,8 @@ def _table(args: argparse.Namespace) -> int:
         _problem(str(error))
         return 1
     for row in table.rows:
-        sys.stdout.write(f"{row.id}  {safe(row.name)}  (place: {row.place})\n")
+        origin = "seen in a run" if row.source == "run" else "from documentation"
+        sys.stdout.write(f"{row.id}  {safe(row.name)}  (place: {row.place}, {origin})\n")
         for member in row.members:
             extra = f" {safe(member.variant)}" if member.variant else ""
             weak = f"  perhaps only: {safe(member.why)}" if member.strength == "perhaps" else ""

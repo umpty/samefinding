@@ -2,6 +2,7 @@ import json
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 
+from samefinding.fields import as_str
 from samefinding.match import Finding, Perhaps, Unit
 from samefinding.model import FileReport, severity_rank
 from samefinding.text import safe
@@ -26,6 +27,7 @@ class RunInfo:
     outside: list[Outside] = field(default_factory=list)
     unplaced: int = 0
     without_row: int = 0
+    unmatched: list[tuple[str, str, int]] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     remembered: int = 0
 
@@ -50,6 +52,7 @@ def place_info(finding: Finding) -> dict[str, object]:
     }
     if row_place in ("url", "param"):
         info["path"] = first.claim.place.path
+        info["query"] = list(place.query_names)
     else:
         info["paths"] = paths[:20]
         info["paths_total"] = len(paths)
@@ -77,6 +80,8 @@ def unit_info(unit: Unit, with_evidence: bool) -> dict[str, object]:
         data["name"] = unit.shown_name
     if claim.cves:
         data["cves"] = list(claim.cves)
+    if claim.systemic:
+        data["systemic"] = True
     if with_evidence and claim.evidence:
         data["evidence"] = claim.evidence
     return data
@@ -145,6 +150,7 @@ def run_record(info: RunInfo, findings: int, perhaps: int) -> dict[str, object]:
         "outside_scope": sum(len(o.refs) for o in info.outside),
         "no_place": info.unplaced,
         "without_table_row": info.without_row,
+        "without_table_row_by_id": [{"tool": t, "id": i, "count": c} for t, i, c in info.unmatched],
         "scope_given": info.scope_given,
         "evidence_kept": info.with_evidence,
         "splits_remembered": info.remembered,
@@ -185,7 +191,33 @@ def perhaps_text(perhaps: list[Perhaps], titles: dict[str, str]) -> Iterator[byt
 _LEVEL = {"critical": "error", "high": "error", "medium": "warning", "low": "note", "info": "note"}
 
 
-def sarif(info: RunInfo, findings: list[Finding]) -> Iterator[bytes]:
+def _location(finding: Finding) -> tuple[str, str | None]:
+    place = place_info(finding)
+    origin = str(place.get("origin"))
+    path = place.get("path")
+    name = as_str(place.get("name")) or None
+    return (origin + path if isinstance(path, str) else origin), name
+
+
+def _notifications(info: RunInfo, perhaps: list[Perhaps]) -> list[dict[str, object]]:
+    out: list[dict[str, object]] = []
+    for report in info.files:
+        for skip in report.skips:
+            level = "error" if skip.fatal else "note"
+            text = f"{safe(report.path)} result {skip.ref}: {safe(skip.reason, 300)}"
+            out.append({"level": level, "message": {"text": text}})
+    out.extend({"level": "note", "message": {"text": safe(n, 300)}} for n in info.notes)
+    for outside in info.outside:
+        text = f"{len(outside.refs)} results for {safe(outside.host)} are outside the scope"
+        out.append({"level": "note", "message": {"text": text}})
+    if perhaps:
+        out.append(
+            {"level": "note", "message": {"text": f"{len(perhaps)} pairs may be the same finding"}}
+        )
+    return out
+
+
+def sarif(info: RunInfo, findings: list[Finding], perhaps: list[Perhaps]) -> Iterator[bytes]:
     rules: dict[str, dict[str, object]] = {}
     results: list[dict[str, object]] = []
     for finding in findings:
@@ -198,18 +230,19 @@ def sarif(info: RunInfo, findings: list[Finding]) -> Iterator[bytes]:
         rules.setdefault(
             rule_id, {"id": rule_id, "name": title[:100], "shortDescription": {"text": title[:200]}}
         )
-        place = place_info(finding)
+        uri, name = _location(finding)
+        text = title + (f" at {uri}" if uri else "") + (f", parameter {name}" if name else "")
+        if finding.reasons:
+            text += " (" + "; ".join(finding.reasons) + ")"
+        location: dict[str, object] = {"physicalLocation": {"artifactLocation": {"uri": uri}}}
+        if name:
+            location["logicalLocations"] = [{"name": name, "kind": "parameter"}]
         results.append(
             {
                 "ruleId": rule_id,
                 "level": _LEVEL.get(finding.severity, "note"),
-                "message": {
-                    "text": title
-                    + (" (" + "; ".join(finding.reasons) + ")" if finding.reasons else "")
-                },
-                "locations": [
-                    {"physicalLocation": {"artifactLocation": {"uri": str(place.get("origin"))}}}
-                ],
+                "message": {"text": text},
+                "locations": [location],
                 "partialFingerprints": {"samefinding/v1": finding.id},
                 "properties": {
                     "severity": finding.severity,
@@ -219,6 +252,7 @@ def sarif(info: RunInfo, findings: list[Finding]) -> Iterator[bytes]:
                 },
             }
         )
+    complete = all(f.complete for f in info.files)
     document = {
         "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
         "version": "2.1.0",
@@ -231,7 +265,22 @@ def sarif(info: RunInfo, findings: list[Finding]) -> Iterator[bytes]:
                         "rules": list(rules.values()),
                     }
                 },
+                "invocations": [
+                    {
+                        "executionSuccessful": complete,
+                        "toolExecutionNotifications": _notifications(info, perhaps),
+                    }
+                ],
                 "results": results,
+                "properties": {
+                    "outside_scope": [
+                        {"host": o.host, "refs": o.refs, "reason": o.reason} for o in info.outside
+                    ],
+                    "perhaps": [{"a": p.a, "b": p.b, "reason": p.reason} for p in perhaps],
+                    "skipped": [
+                        {"ref": s.ref, "reason": s.reason} for f in info.files for s in f.skips
+                    ],
+                },
             }
         ],
     }

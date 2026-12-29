@@ -6,7 +6,7 @@ from importlib.metadata import version
 from pathlib import Path
 
 import pytest
-from tests.support import DATA, nuclei_line, write
+from tests.support import DATA, nuclei_line, write, zap_xml
 
 from samefinding import cli, pipeline
 from samefinding.fields import as_dict, as_list, as_str
@@ -214,7 +214,7 @@ def test_split_undoes_a_merge_and_the_next_merge_remembers(tmp_path: Path) -> No
     new = tmp_path / "split.jsonl"
     result = run("split", str(target["id"]), str(out), "-o", str(new), "--memory", str(memory))
     assert result.returncode == 0, result.stderr
-    assert "5 pairs remembered" in result.stdout
+    assert "1 pairs remembered" in result.stdout
     after = records(new)
     assert not [r for r in after if r.get("id") == target["id"]]
     parts = [r for r in after if r["type"] == "finding" and r["kind"] == "split"]
@@ -225,7 +225,7 @@ def test_split_undoes_a_merge_and_the_next_merge_remembers(tmp_path: Path) -> No
     assert merged.returncode == 0
     groups = [set(strings(r, "refs")) for r in records(again) if r["type"] == "finding"]
     assert not any(set(strings(target, "refs")) <= group for group in groups)
-    assert records(again)[0]["splits_remembered"] == 5
+    assert records(again)[0]["splits_remembered"] == 1
 
 
 def test_split_errors_are_named(tmp_path: Path) -> None:
@@ -282,7 +282,7 @@ def test_the_default_memory_lives_in_the_state_directory(tmp_path: Path) -> None
 def test_table_lists_the_rows_and_the_doubts() -> None:
     result = run("table")
     assert result.returncode == 0
-    assert "W-001  Cookie without Secure flag  (place: cookie)" in result.stdout
+    assert "W-001  Cookie without Secure flag  (place: cookie, seen in a run)" in result.stdout
     assert "perhaps only:" in result.stdout
     assert "zap 90004 90004-2" in result.stdout
 
@@ -305,37 +305,33 @@ def test_an_extra_table_is_checked_and_used(tmp_path: Path) -> None:
 
 
 def test_control_characters_in_scanner_text_never_reach_the_terminal(tmp_path: Path) -> None:
-    evil = "sid\x1b]0;x\x07\u202e\x1b[31m"
-    nuclei = write(
-        tmp_path / "n.jsonl",
-        nuclei_line("cookies-without-secure", extracted=[evil], matched="shop.test:8443") + "\n",
+    evil = "evil\x1b]0;x\x07\u202e\x1b[31m"
+    line = json.dumps(
+        {
+            "template-id": evil,
+            "info": {"name": evil, "severity": "low"},
+            "matched-at": "https://shop.test:8443/",
+            "host": "shop.test",
+        }
     )
+    nuclei = write(tmp_path / "n.jsonl", line + "\n")
     zap = write(
-        tmp_path / "z.json",
-        json.dumps(
-            {
-                "@programName": "ZAP",
-                "site": [
-                    {
-                        "@name": "https://shop.test:8443",
-                        "alerts": [
-                            {
-                                "pluginid": "10011",
-                                "alert": "c\x1b[0m",
-                                "riskcode": "1",
-                                "instances": [{"uri": "https://shop.test:8443/", "param": evil}],
-                            }
-                        ],
-                    }
-                ],
-            }
+        tmp_path / "z.xml",
+        zap_xml(
+            [
+                {
+                    "pluginid": "10011",
+                    "alert": "c\x1b[0m",
+                    "instances": [{"uri": "https://shop.test:8443/", "param": "sid"}],
+                }
+            ]
         ),
     )
     odd = tmp_path / "broken.xml"
     odd.write_text("<broken")
     out = tmp_path / "out.jsonl"
     result = run("merge", str(nuclei), str(zap), str(odd), "-o", str(out), "--no-memory")
-    assert "same cookie" in result.stdout
+    assert "evil" in result.stdout
     for stream in (result.stdout, result.stderr, out.read_text()):
         for bad in ("\x1b", "\u202e", "\x07"):
             assert bad not in stream

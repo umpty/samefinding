@@ -22,6 +22,9 @@ class Extra(TypedDict, total=False):
     severity: str
     state: str
     cves: tuple[str, ...]
+    title: str
+    method: str
+    systemic: bool
 
 
 def claim(tool: str, tool_id: str, **extra: Unpack[Extra]) -> Claim:
@@ -30,7 +33,7 @@ def claim(tool: str, tool_id: str, **extra: Unpack[Extra]) -> Claim:
         tool=tool,
         tool_id=tool_id,
         variant=extra.get("variant", ""),
-        title=f"{tool} {tool_id}",
+        title=extra.get("title", f"{tool} {tool_id}"),
         place=parse_place(extra.get("at", URL), LIMITS),
         where="test",
         names=extra.get("names", ("x",)),
@@ -38,6 +41,8 @@ def claim(tool: str, tool_id: str, **extra: Unpack[Extra]) -> Claim:
         cves=extra.get("cves", ()),
         severity=extra.get("severity", "low"),
         state=extra.get("state", "reported"),
+        method=extra.get("method", ""),
+        systemic=extra.get("systemic", False),
     )
 
 
@@ -99,7 +104,7 @@ def test_every_row_joins_its_strong_members_of_different_tools() -> None:
 
 
 def test_a_perhaps_member_is_never_joined_only_listed() -> None:
-    strong = claim("zap", "10020", at="https://shop.test:8443/")
+    strong = claim("zap", "10020", variant="10020-1", at="https://shop.test:8443/")
     weak = claim("burp", "0x005009a0", at="https://shop.test:8443/")
     outcome = run(strong, weak)
     assert not joined(outcome, strong, weak)
@@ -195,7 +200,7 @@ def test_results_without_a_host_are_not_compared() -> None:
 
 
 def test_an_address_joins_the_name_it_belongs_to_when_the_files_say_so() -> None:
-    by_name = claim("zap", "10038", at="https://shop.test:8443/")
+    by_name = claim("zap", "10038", variant="10038-1", at="https://shop.test:8443/")
     by_address = claim("nmap", "service", at="https://192.0.2.7:8443")
     header = claim(
         "nuclei",
@@ -209,7 +214,7 @@ def test_an_address_joins_the_name_it_belongs_to_when_the_files_say_so() -> None
 
 
 def test_an_address_without_a_link_is_not_the_name() -> None:
-    by_name = claim("zap", "10038", at="https://shop.test:8443/")
+    by_name = claim("zap", "10038", variant="10038-1", at="https://shop.test:8443/")
     header = claim(
         "nuclei",
         "http-missing-security-headers",
@@ -362,14 +367,14 @@ def test_an_unknown_severity_never_lowers_and_is_named() -> None:
 
 
 def test_an_earlier_split_keeps_two_results_apart() -> None:
-    a = claim("zap", "10020", at="https://shop.test:8443/")
+    a = claim("zap", "10020", variant="10020-1", at="https://shop.test:8443/")
     b = claim(
         "nuclei",
         "http-missing-security-headers",
         variant="x-frame-options",
         at="https://shop.test:8443",
     )
-    pair = {frozenset((a.fingerprint(None), b.fingerprint(None)))}
+    pair = {frozenset(u.fingerprint for u in run(a, b).findings[0].units)}
     outcome = run(a, b, apart=pair)
     assert not joined(outcome, a, b)
     assert perhaps_between(outcome, a, b)

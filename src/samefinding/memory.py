@@ -9,6 +9,7 @@ class MemoryFileError(Exception):
 
 
 MAX_BYTES = 16 * 1024 * 1024
+VERSION = 2
 PAIR = 2
 
 
@@ -39,6 +40,10 @@ def load(path: Path) -> set[frozenset[str]]:
         raise MemoryFileError(f"the memory file {path} is larger than {MAX_BYTES} bytes")
     try:
         data = json.loads(raw)
+        if data["version"] != VERSION:
+            raise MemoryFileError(
+                f"the memory file {path} was made by another version of samefinding"
+            )
         pairs = data["apart"]
         result = {frozenset((a, b)) for a, b in pairs if isinstance(a, str) and isinstance(b, str)}
     except (ValueError, KeyError, TypeError, RecursionError) as error:
@@ -48,4 +53,4 @@ def load(path: Path) -> set[frozenset[str]]:
 
 def render(pairs: set[frozenset[str]]) -> bytes:
     ordered = sorted(sorted(p) for p in pairs if len(p) == PAIR)
-    return (json.dumps({"version": 1, "apart": ordered}, indent=0) + "\n").encode()
+    return (json.dumps({"version": VERSION, "apart": ordered}, indent=0) + "\n").encode()
