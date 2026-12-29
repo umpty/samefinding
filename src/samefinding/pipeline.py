@@ -194,7 +194,7 @@ def run(request: Request) -> Result:
     info.unplaced = outcome.unplaced
     info.unmatched = outcome.unmatched
     info.without_row = len(
-        {u.claim.ref for f in outcome.findings for u in f.units if u.row is None}
+        {u.claim.ref for f in outcome.findings for u in f.units if u.row is None or u.guessed}
     )
     info.notes = [*sink.notes[:MAX_NOTES], *outcome.notes]
     seen = {u.claim.ref for f in outcome.findings for u in f.units}

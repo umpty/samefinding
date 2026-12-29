@@ -677,7 +677,7 @@ def test_doubts_that_were_cut_off_are_named_on_the_screen(tmp_path: Path) -> Non
         str(tmp_path / "o.jsonl"),
         "--no-memory",
     )
-    assert "notes about limits" in result.stdout
+    assert "notes are in the output" in result.stdout
 
 
 def test_a_clean_zap_json_without_sites_is_complete(tmp_path: Path) -> None:
