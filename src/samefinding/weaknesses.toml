@@ -407,7 +407,7 @@ titles = ["Content-Type Header Empty"]
 tool = "zap"
 id = "10036"
 variants = ["10036-1"]
-titles = ["Server Leaks its Webserver Application via &#34;Server&#34; HTTP Response Header Field"]
+titles = ["Server Leaks its Webserver Application via \"Server\" HTTP Response Header Field"]
 
 # a weakness in a JSON response, not stored script
 [[unknown]]

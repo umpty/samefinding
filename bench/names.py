@@ -5,6 +5,7 @@ ZAP: the alert pages of zaproxy.org. nuclei: the names of the matchers in the te
 public repository (the tarball is read as a stream). Needs the internet.
 """
 
+import html
 import json
 import re
 import tarfile
@@ -36,7 +37,7 @@ def zap_variants(ids: set[str]) -> dict[str, dict[str, str]]:
             )
         except urllib.error.HTTPError:
             page = ""
-        found[plugin] = {ref: title.strip() for ref, title in ALERT.findall(page)}
+        found[plugin] = {ref: html.unescape(title).strip() for ref, title in ALERT.findall(page)}
     return found
 
 

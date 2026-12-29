@@ -108,8 +108,8 @@
    "10035-8": "Strict-Transport-Security Malformed Content (Non-compliant with Spec)"
   },
   "10036": {
-   "10036-1": "Server Leaks its Webserver Application via &#34;Server&#34; HTTP Response Header Field",
-   "10036-2": "Server Leaks Version Information via &#34;Server&#34; HTTP Response Header Field"
+   "10036-1": "Server Leaks its Webserver Application via \"Server\" HTTP Response Header Field",
+   "10036-2": "Server Leaks Version Information via \"Server\" HTTP Response Header Field"
   },
   "10037": {},
   "10038": {

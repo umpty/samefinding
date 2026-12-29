@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 from tests.support import DATA, merge, nuclei_line, write, zap_xml
+from tests.test_cli import run as run_cli
 from tests.test_match import claim, joined, run
 
 from samefinding.fields import as_dict, as_list, as_str, clean_name
@@ -187,3 +188,60 @@ def test_a_title_from_the_table_is_only_used_for_what_the_row_names(tmp_path: Pa
     finding = finding_of(merge(write(tmp_path / "z.xml", text)))
     assert finding["row"] == "W-004"
     assert finding["title"] == "Strict-Transport-Security header missing"
+
+
+# the checks that the review named
+
+
+def test_a_result_of_an_unknown_variant_is_marked_in_its_record(tmp_path: Path) -> None:
+    text = zap_xml(
+        [
+            {
+                "pluginid": "10038",
+                "alertRef": "10038-9",
+                "alert": "CSP Something New",
+                "instances": [{"uri": "https://shop.test:8443/"}],
+            }
+        ]
+    )
+    result = merge(write(tmp_path / "z.xml", text))
+    unit = as_dict(as_list(finding_of(result)["results"])[0])
+    assert unit["not_in_table"] is True
+    sure = merge(DATA / "zap.xml")
+    assert all(
+        "not_in_table" not in as_dict(r) for f in records(sure) for r in as_list(f.get("results"))
+    )
+
+
+def test_a_result_of_an_unknown_variant_is_in_the_list_of_ids_without_a_row(tmp_path: Path) -> None:
+    text = zap_xml(
+        [
+            {
+                "pluginid": "10038",
+                "alertRef": "10038-9",
+                "alert": "CSP Something New",
+                "instances": [{"uri": "https://shop.test:8443/"}],
+            }
+        ]
+    )
+    result = merge(write(tmp_path / "z.xml", text))
+    assert result.info.without_row == 1
+    assert result.info.unmatched == [("zap", "10038", 1)]
+
+
+def test_an_older_report_finds_the_other_meaning_by_the_title_of_the_unknown_entry(
+    tmp_path: Path,
+) -> None:
+    title = 'Server Leaks its Webserver Application via "Server" HTTP Response Header Field'
+    text = zap_xml(
+        [{"pluginid": "10036", "alert": title, "instances": [{"uri": "https://shop.test:8443/"}]}]
+    )
+    result = merge(write(tmp_path / "z.xml", text))
+    assert finding_of(result)["title"] == title
+    assert not any("not in the table" in as_str(n) for n in as_list(records(result)[0]["notes"]))
+
+
+def test_the_screen_names_the_notes(tmp_path: Path) -> None:
+    line = nuclei_line(HEADERS, matcher="x-brand-new-header", matched="https://shop.test:8443")
+    out = run_cli("merge", str(write(tmp_path / "n.jsonl", line + "\n")), "-o", "-", "--no-memory")
+    assert "variants that are not in the table" in out.stderr

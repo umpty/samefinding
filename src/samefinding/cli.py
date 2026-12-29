@@ -189,7 +189,10 @@ def _summary(result: Result, output: str, stream: object) -> list[str]:
             f"      {t} {safe(i, 80)}  {c}" for t, i, c in info.unmatched[:SHOWN_UNMATCHED]
         )
     if info.notes:
-        lines.append(f"{len(info.notes)} notes about limits and partial lists are in the output")
+        lines.append(
+            f"{len(info.notes)} notes are in the output: limits that were reached, partial lists, "
+            "variants that are not in the table"
+        )
     if outcome.unplaced:
         lines.append(f"{outcome.unplaced} results name no host and were not compared")
     ignored = sum(1 for f in info.files for s in f.skips if not s.fatal)
