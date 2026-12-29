@@ -8,6 +8,14 @@ _ZAP_RISK = {"0": "info", "1": "low", "2": "medium", "3": "high"}
 _BURP_RISK = {"information": "info", "low": "low", "medium": "medium", "high": "high"}
 
 
+_NAME = re.compile(r"^[A-Za-z0-9!#$%&'*+.^_`|~:@\[\]()/?-]{1,100}$")
+
+
+def clean_name(text: str) -> str:
+    head = text.split("=", 1)[0].split(";", 1)[0].strip()
+    return head if _NAME.match(head) else ""
+
+
 def as_dict(value: object) -> dict[str, object]:
     return {str(k): v for k, v in value.items()} if isinstance(value, dict) else {}
 

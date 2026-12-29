@@ -17,21 +17,36 @@ People who test web applications and servers with nuclei, ZAP, Burp and nmap and
 
 ## Prior art
 
-Run on the files of `tests/data`: nuclei 3.11.1 and its templates of 28 December 2026, ZAP 2.17.1 (full scan) and nmap 7.98, each in a container against a small application of our own (`lab/`), 96 results.
+Run on the scans of `bench/data`: nuclei 3.11.1 with its templates of 28 and 29 December 2026, ZAP 2.17.1 (full scan) and nmap 7.98, each in a container against a small application of our own (`lab/`, 96 results) and against VulnerableApp (`lab/measure.sh`, 37 results).
 
 | Tool | Used or read | Gets right | Gets wrong | We take |
 |---|---|---|---|---|
-| scanfuse 1.5.0 | Used, pip in a container, on the same four files | Eleven formats, offline, reports, comparison with an earlier run, careful documentation | Joins only equal titles: of 40 pairs of results of two tools that are the same weakness it joined 0. It also put the ten results of one nuclei template, each for another header, into one finding titled "HTTP Missing Security Headers" with one place: 48 pairs of different weaknesses joined in total on these files | Its documentation of what it does not join. Its readers are not used: the question here is the table, not the formats |
+| scanfuse 1.5.0 | Used, pip in a container, on the same files | Eleven formats, offline, reports, comparison with an earlier run, careful documentation | Joins equal titles only, so it joined none of the 15 weaknesses that two tools saw in these files (kinds in the table below). It folds the results of one nuclei template that has one name per header (`http-missing-security-headers`, matcher names `strict-transport-security`, `x-frame-options` and others) into one finding with one place: 5 kinds of weakness in one finding in each of the two sets. The matcher name is not in its title, identifiers or places | Its documentation of what it does not join. Its readers are not used: the question here is the table, not the formats |
 | DefectDojo 3.6 | Read: manual and issues 3958 and 12937 | More than a hundred formats, workflow, removes doubles | A server with a database and rules per tool. Not run: it needs more containers than the limit of this machine allows | Nothing |
 | Faraday 5.26 | Read: manual | Works with a team | A server | Nothing |
 | SysReptor, Dradis | Read: manuals | Reports | Doubles are removed by hand | Nothing |
 
 ## What makes this one worth using
 
-1. It knows that two tools mean the same thing, and says why. On the 96 results of the lab, the 40 pairs of results of two tools that are the same weakness (labels written by hand, independent of the table, in `bench/truth.json`) are all joined, each with its reason. scanfuse joins none of them.
-2. It joins nothing that is different. 0 of the pairs of different weaknesses on the lab files are joined, against 48 for scanfuse. Every member of the table is held against every member of every other row (3,994 pairs), and a unit test fails when one of them is joined. When the table or the place leaves a doubt, the pair is listed as "perhaps" with the reason.
+1. It knows that two tools mean the same thing, and says why. On the scans of two applications (a small one of our own and VulnerableApp, scanned with nuclei, ZAP and nmap) it put all 15 weaknesses that two tools saw into one finding each, and scanfuse 1.5.0 none. Counted by weakness (kind, page, parameter) with labels taken from the words of the titles and not from the table, in `bench/compare.py`; the two sets are small and the numbers show that the idea works, not how often.
+2. It aims at joining nothing that is different: a join needs a row in the table, the same page, the same other parameters of the query, the same method and the same kind of name, and every doubt is listed as "perhaps" with its reason. On the same two sets no finding of samefinding holds two kinds of weakness. A first independent review found joins that broke this (variants of ZAP rules, pages chosen in the query, methods, scripts); they are repaired, each with a test. Whether others remain is what the next review has to find.
 
-`bench/compare.py` repeats the comparison. The truth is a hand made labelling of one small application, so it shows that the idea works and not how often.
+The comparison per kind is printed by `python bench/compare.py bench/data/lab.tar.gz bench/data/vulnapp.tar.gz`:
+
+| Kind of weakness | Seen by two tools | samefinding joined all | scanfuse joined all |
+|---|---|---|---|
+| cookie without Secure | 2 | 2 | 0 |
+| cookie without HttpOnly | 1 | 1 | 0 |
+| header missing: clickjacking | 2 | 2 | 0 |
+| header missing: CSP | 2 | 2 | 0 |
+| header missing: HSTS | 1 | 1 | 0 |
+| header missing: nosniff | 2 | 2 | 0 |
+| header missing: permissions policy | 2 | 2 | 0 |
+| open redirect | 1 | 1 | 0 |
+| SQL injection | 1 | 1 | 0 |
+| reflected XSS | 1 | 1 | 0 |
+
+The application of our own gives 11 of these and VulnerableApp 4 (all headers). Its spider reaches only the front page of VulnerableApp, so no injection is seen there; Juice Shop could not be scanned in the same way and BodgeIt does not start on this machine (the Java machine crashes). The first review counted two other applications by hand and found 10 of 12 weaknesses joined before these repairs.
 
 ## Stack
 
@@ -45,7 +60,7 @@ Python ([stack.md](https://github.com/umpty/handbook/blob/main/stack.md), step 3
 
 ## Non goals
 
-Scanning, reports with a layout, a server, a score of its own, a file for DefectDojo or scanfuse of its own (the SARIF output was read by scanfuse 1.5.0 when tried), formats other than the four, joining results of a tool for which the table has no row, guessing.
+Scanning, reports with a layout, a server, a score of its own, a file for DefectDojo or scanfuse of its own, formats other than the four, joining results of a tool for which the table has no row (except the same CVE on the same service), guessing.
 
 ## Updates
 
@@ -86,4 +101,5 @@ The result files come from scanners that read answers of the tested server, so e
 - `make check` passes, `scripts/check-repo` passes, the README is followed in a clean container.
 - Every result that is read is found again in the output by its number, also for hostile files and when part of the input cannot be read: the exit code is 3 then, and what was skipped is named.
 - A test fails when one of the safety checks is taken out: the entity check, the size and depth limits, the scope, the evidence switch, the table, the place parts, the doubts and the memory of splits.
-- The comparison with scanfuse is reproducible with `bench/compare.py`.
+- The table is held against saved lists of the tools, the SARIF output against the official schema, and a test goes through every row.
+- The comparison with scanfuse is reproducible with `bench/compare.py` and `bench/scanfuse.sh`.

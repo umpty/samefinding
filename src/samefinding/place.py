@@ -1,11 +1,13 @@
+import hashlib
 import ipaddress
 import re
 from dataclasses import dataclass
-from urllib.parse import SplitResult, urlsplit
+from urllib.parse import SplitResult, unquote_plus, urlsplit
 
 from samefinding.limits import Limits
 
 MAX_QUERY_NAME = 100
+MAX_QUERY_PARAMS = 50
 MAX_PORT = 65535
 DEFAULT_PORTS = {"http": 80, "https": 443, "ftp": 21, "ssh": 22}
 _UNRESERVED = re.compile(r"%([0-9A-Fa-f]{2})")
@@ -19,7 +21,7 @@ class Place:
     host: str | None = None
     port: int | None = None
     path: str | None = None
-    params: tuple[str, ...] = ()
+    query: tuple[tuple[str, str], ...] = ()
 
     @property
     def is_ip(self) -> bool:
@@ -37,8 +39,13 @@ class Place:
         )
         return f"{scheme}{host}{port}"
 
+    @property
+    def query_names(self) -> tuple[str, ...]:
+        return tuple(name for name, _digest in self.query)
+
     def text(self) -> str:
-        return self.origin_text() + (self.path or "")
+        names = self.query_names
+        return self.origin_text() + (self.path or "") + ("?" + "&".join(names) if names else "")
 
 
 def is_ip(host: str) -> bool:
@@ -81,13 +88,21 @@ def _host_of(parts: SplitResult) -> str | None:
     return raw if _HOST_NAME.match(raw) else None
 
 
-def _query_names(query: str) -> tuple[str, ...]:
-    names = set()
+def _digest(value: str) -> str:
+    return hashlib.sha256(unquote_plus(value).encode("utf-8", "replace")).hexdigest()[:8]
+
+
+def _query(query: str) -> tuple[tuple[str, str], ...]:
+    seen: dict[str, str] = {}
     for piece in query.split("&"):
-        name = piece.split("=", 1)[0]
+        name, _sep, value = piece.partition("=")
         if name and len(name) <= MAX_QUERY_NAME and not _CONTROL.search(name):
-            names.add(name)
-    return tuple(sorted(names))[:50]
+            seen.setdefault(name, _digest(value))
+    return tuple(sorted(seen.items()))[:MAX_QUERY_PARAMS]
+
+
+def _without_path_parameters(path: str) -> str:
+    return "/".join(segment.split(";", 1)[0] for segment in path.split("/"))
 
 
 def parse_place(raw: str | None, limits: Limits, *, with_path: bool = True) -> Place:
@@ -110,5 +125,5 @@ def parse_place(raw: str | None, limits: Limits, *, with_path: bool = True) -> P
         port = DEFAULT_PORTS.get(scheme)
     path = None
     if with_path and (explicit_scheme or parts.path):
-        path = _decode_unreserved(parts.path) or "/"
-    return Place(scheme, host, port, path, _query_names(parts.query))
+        path = _decode_unreserved(_without_path_parameters(parts.path)) or "/"
+    return Place(scheme, host, port, path, _query(parts.query))

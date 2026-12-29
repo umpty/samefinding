@@ -2,12 +2,13 @@ import re
 from collections.abc import Iterator
 from io import BufferedReader
 
-from samefinding.fields import burp_severity, cves_in
+from samefinding.fields import burp_severity, clean_name, cves_in
 from samefinding.model import Claim, Ctx, Link, Parsed, Skip
 from samefinding.place import is_ip, parse_place
 from samefinding.text import clip
 from samefinding.xmlstream import Event, ReadError, Spec, stream
 
+MAX_LOCATION = 4096
 _KINDS = (
     "cookie|parameter|header|URL path folder|URL path filename|"
     "body parameter|JSON parameter|XML parameter"
@@ -33,14 +34,15 @@ def _claim(event: Event, ref: str, where: str, ctx: Ctx) -> Parsed | Skip:
     host_node = node.find("host")
     host_text = host_node.text.strip() if host_node is not None else ""
     address = host_node.attrs.get("ip", "").strip() if host_node is not None else ""
-    path = node.child_text("path").split("?", 1)[0].split("#", 1)[0]
+    path = node.child_text("path").split("#", 1)[0]
     place = parse_place(host_text + path if path.startswith("/") else host_text, limits)
     location = node.child_text("location")
     names: tuple[str, ...] = ()
     kind = "unknown"
-    match = _LOCATION.match(location)
+    match = _LOCATION.match(location) if len(location) <= MAX_LOCATION else None
     if match:
-        names = (clip(match.group("name"), limits.max_name_chars),)
+        cleaned = clean_name(match.group("name"))
+        names = (cleaned,) if cleaned else ()
         kind = match.group("kind") if match.group("kind") in ("cookie", "parameter") else "other"
     classes = node.child_text("vulnerabilityClassifications")
     evidence = None

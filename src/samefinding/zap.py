@@ -3,7 +3,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from io import BufferedReader
 
-from samefinding.fields import as_dict, as_list, as_str, zap_severity
+from samefinding.fields import as_dict, as_list, as_str, clean_name, zap_severity
 from samefinding.model import Claim, Ctx, Parsed, Skip
 from samefinding.place import parse_place
 from samefinding.text import clip
@@ -33,7 +33,7 @@ def _claim(parts: Parts, ref: str, where: str, ctx: Ctx) -> Parsed | Skip:
     place = parse_place(parts.instance.get("uri") or None, limits)
     if place.host is None:
         place = parse_place(parts.site.get("name") or parts.site.get("host") or None, limits)
-    param = clip(parts.instance.get("param", "").strip(), limits.max_name_chars)
+    param = clean_name(parts.instance.get("param", ""))
     risk = alert.get("riskcode", "")
     evidence = None
     if ctx.keep:
@@ -54,8 +54,15 @@ def _claim(parts: Parts, ref: str, where: str, ctx: Ctx) -> Parsed | Skip:
         severity=zap_severity(risk),
         severity_raw=clip(risk, 20),
         evidence=evidence,
+        systemic=alert.get("systemic", "").lower() == "true",
     )
-    return Parsed([claim])
+    notes = []
+    if claim.systemic:
+        notes.append(
+            f"file {ctx.file_no}: ZAP marks the alert {claim.title!r} as systemic, so it lists "
+            "examples of the places and not all of them"
+        )
+    return Parsed([claim], notes=notes)
 
 
 def _leaf_text(node: Node, limit: int = LEAF_LIMIT) -> dict[str, str]:
@@ -124,7 +131,7 @@ def read_json(handle: BufferedReader, ctx: Ctx) -> Iterator[Parsed | Skip]:
         return
     del raw
     sites = as_list(document.get("site"))
-    if not sites:
+    if "site" not in document:
         yield Skip(f"{ctx.file_no}:1", "the JSON has no site list, so it is not a ZAP report")
         return
     count = 0
@@ -132,7 +139,11 @@ def read_json(handle: BufferedReader, ctx: Ctx) -> Iterator[Parsed | Skip]:
         site = {k.lstrip("@"): as_str(v) for k, v in as_dict(site_obj).items()}
         for number, alert_obj in enumerate(as_list(as_dict(site_obj).get("alerts")), 1):
             alert_raw = as_dict(alert_obj)
-            alert = {k: as_str(v) for k, v in alert_raw.items() if not isinstance(v, list | dict)}
+            alert = {
+                k: ("true" if v is True else as_str(v))
+                for k, v in alert_raw.items()
+                if not isinstance(v, list | dict)
+            }
             instances = [as_dict(i) for i in as_list(alert_raw.get("instances"))]
             for instance in instances or [{}]:
                 count += 1

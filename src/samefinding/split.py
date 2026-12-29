@@ -7,6 +7,7 @@ from pathlib import Path
 from samefinding.fields import as_dict, as_list, as_str
 from samefinding.fileio import InputError
 from samefinding.limits import Limits
+from samefinding.model import SEVERITIES, UNKNOWN, severity_rank
 from samefinding.output import dumps
 
 MAX_PAIRS = 200_000
@@ -71,7 +72,10 @@ def split_record(finding: dict[str, object]) -> tuple[list[dict[str, object]], s
         part["same_because"] = [f"split from {as_str(finding.get('id'))} by hand"]
         part["results"] = rows
         part["refs"] = sorted({as_str(r.get("ref")) for r in rows})
-        part["severity_by_tool"] = {as_str(rows[0].get("tool")): as_str(rows[0].get("severity"))}
+        known = [as_str(r.get("severity")) for r in rows if as_str(r.get("severity")) in SEVERITIES]
+        top = max(known, key=severity_rank) if known else UNKNOWN
+        part["severity"] = top
+        part["severity_by_tool"] = {as_str(rows[0].get("tool")): top}
         part["severity_differs"] = False
         part["severity_unknown_from"] = []
         parts.append(part)

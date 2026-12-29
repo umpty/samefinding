@@ -34,8 +34,8 @@ def test_host_without_scheme_has_no_scheme_and_keeps_the_port() -> None:
 
 def test_user_info_fragment_and_query_values_are_dropped() -> None:
     place = parse_place("https://user:secret@a.test/x?token=abc&b=2#frag", LIMITS)
-    assert place.text() == "https://a.test/x"
-    assert place.params == ("b", "token")
+    assert place.text() == "https://a.test/x?b&token"
+    assert place.query_names == ("b", "token")
     assert "secret" not in repr(place)
     assert "abc" not in repr(place)
 

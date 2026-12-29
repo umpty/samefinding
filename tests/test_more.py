@@ -28,7 +28,8 @@ NMAP = (
     '<port protocol="tcp" portid="banana"><state state="closed"/></port></ports>'
     '<hostscript><script id="smb-os" output="Windows"/></hostscript></host>'
     '<host><status state="down"/></host>'
-    '<host><hostscript/><address addr="192.0.2.9" addrtype="ipv4"/></host></nmaprun>'
+    '<host><hostscript/><address addr="192.0.2.9" addrtype="ipv4"/></host>'
+    '<runstats><finished exit="success"/></runstats></nmaprun>'
 )
 
 
@@ -233,3 +234,9 @@ def test_two_runs_of_nmap_join_as_repeats_and_a_changed_state_does_not(tmp_path:
             ports[claim.place.port] = ports.get(claim.place.port, 0) + 1
     assert ports[8443] == 1
     assert ports[22] == 2
+
+
+def test_a_memory_file_of_another_version_is_refused(tmp_path: Path) -> None:
+    path = write(tmp_path / "apart.json", '{"version": 1, "apart": [["a", "b"]]}')
+    with pytest.raises(memory.MemoryFileError, match="another version"):
+        memory.load(path)

@@ -205,7 +205,8 @@ def test_a_cookie_secret_in_the_evidence_never_reaches_the_output(tmp_path: Path
         '<?xml version="1.0"?><nmaprun><host><address addr="192.0.2.7" addrtype="ipv4"/>'
         '<hostnames><hostname name="shop.test" type="user"/></hostnames><ports>'
         '<port protocol="tcp" portid="8443"><state state="open"/><service name="http"/>'
-        f'<script id="x" output="password={marker}"/></port></ports></host></nmaprun>'
+        f'<script id="x" output="password={marker}"/></port></ports></host>'
+        '<runstats><finished exit="success"/></runstats></nmaprun>'
     )
     nmap = write(tmp_path / "m.xml", nmap_text)
     quiet = merge(nuclei, zap, burp, nmap)
@@ -226,7 +227,8 @@ def test_extracted_values_of_other_templates_are_not_shown(tmp_path: Path) -> No
 def test_evidence_is_not_even_read_unless_asked(tmp_path: Path) -> None:
     nmap = (
         '<nmaprun><host><address addr="192.0.2.7" addrtype="ipv4"/><ports><port portid="1">'
-        '<script id="a" output="secret"/></port></ports></host></nmaprun>'
+        '<script id="a" output="secret"/></port></ports></host>'
+        '<runstats><finished exit="success"/></runstats></nmaprun>'
     )
     files = [
         write(tmp_path / "n.jsonl", nuclei_line("a", request="GET / secret", response="secret")),

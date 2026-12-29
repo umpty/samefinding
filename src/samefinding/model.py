@@ -1,4 +1,3 @@
-import hashlib
 from dataclasses import dataclass, field
 
 from samefinding.limits import Limits
@@ -30,18 +29,7 @@ class Claim:
     severity_raw: str = ""
     state: str = "reported"
     evidence: str | None = None
-
-    def fingerprint(self, name: str | None = None) -> str:
-        parts = [
-            self.tool,
-            self.tool_id,
-            self.variant,
-            self.place.host or "",
-            str(self.place.port or ""),
-            self.place.path or "",
-            name or "",
-        ]
-        return hashlib.sha256("\x1f".join(parts).encode()).hexdigest()[:16]
+    systemic: bool = False
 
 
 @dataclass(frozen=True, slots=True)

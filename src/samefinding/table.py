@@ -8,6 +8,7 @@ from samefinding.model import TOOLS
 
 PLACES = ("origin", "cookie", "url", "param")
 STRENGTHS = ("same", "perhaps")
+SOURCES = ("run", "documentation")
 
 
 class TableError(Exception):
@@ -21,6 +22,7 @@ class Member:
     variant: str
     strength: str
     why: str
+    title: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,6 +31,12 @@ class Row:
     name: str
     place: str
     members: tuple[Member, ...]
+    source: str = "documentation"
+
+
+UNKNOWN_VARIANT = (
+    "the report gives no alert reference, so which variant of this rule it is cannot be told"
+)
 
 
 class Table:
@@ -37,6 +45,8 @@ class Table:
         self.version = version
         self._exact: dict[tuple[str, str, str], tuple[Row, Member]] = {}
         self._any: dict[tuple[str, str], tuple[Row, Member]] = {}
+        self._titles: dict[tuple[str, str, str], tuple[Row, Member]] = {}
+        self._varied: dict[tuple[str, str], Row] = {}
         self._ids: set[str] = set()
         for row in rows:
             self._add(row)
@@ -53,15 +63,33 @@ class Table:
                         f"{member.tool} {member.tool_id} {member.variant} is in two rows"
                     )
                 self._exact[key] = (row, member)
+                self._varied.setdefault((member.tool, member.tool_id), row)
+                if member.title:
+                    self._titles[(member.tool, member.tool_id, member.title.lower())] = (
+                        row,
+                        member,
+                    )
             else:
                 short = (member.tool, member.tool_id)
                 if short in self._any:
                     raise TableError(f"{member.tool} {member.tool_id} is in two rows")
                 self._any[short] = (row, member)
 
-    def lookup(self, tool: str, tool_id: str, variant: str) -> tuple[Row, Member] | None:
-        found = self._exact.get((tool, tool_id, variant)) if variant else None
-        return found or self._any.get((tool, tool_id))
+    def lookup(
+        self, tool: str, tool_id: str, variant: str, title: str = ""
+    ) -> tuple[Row, Member] | None:
+        if variant:
+            return self._exact.get((tool, tool_id, variant))
+        found = self._any.get((tool, tool_id))
+        if found:
+            return found
+        titled = self._titles.get((tool, tool_id, title.strip().lower()))
+        if titled:
+            return titled
+        row = self._varied.get((tool, tool_id))
+        if row is None:
+            return None
+        return row, Member(tool, tool_id, "", "perhaps", UNKNOWN_VARIANT)
 
     def extended(self, rows: list[Row]) -> Table:
         return Table([*self.rows, *rows], self.version)
@@ -80,7 +108,9 @@ def _member(raw: object, row_id: str) -> Member:
     why = str(raw.get("why", ""))
     if strength == "perhaps" and not why:
         raise TableError(f"row {row_id}: member {tool} {tool_id} is only a perhaps and needs a why")
-    return Member(tool, tool_id, str(raw.get("variant", "")), strength, why)
+    return Member(
+        tool, tool_id, str(raw.get("variant", "")), strength, why, str(raw.get("title", ""))
+    )
 
 
 def parse(text: str) -> tuple[list[Row], int]:
@@ -100,7 +130,10 @@ def parse(text: str) -> tuple[list[Row], int]:
         members = tuple(_member(m, row_id) for m in raw.get("member", []))
         if len({m.tool for m in members}) < 1 or not members:
             raise TableError(f"row {row_id} has no members")
-        rows.append(Row(row_id, name, place, members))
+        source = str(raw.get("source", "documentation"))
+        if source not in SOURCES:
+            raise TableError(f"row {row_id}: source is run or documentation")
+        rows.append(Row(row_id, name, place, members, source))
     return rows, int(data.get("version", 0))
 
 
