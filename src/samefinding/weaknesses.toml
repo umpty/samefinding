@@ -112,6 +112,7 @@ member = [
   { tool = "zap", id = "10033" },
   { tool = "nuclei", id = "dir-listing" },
   { tool = "nuclei", id = "directory-listing" },
+  { tool = "nuclei", id = "directory-listing", variants = ["links"] },
   { tool = "burp", id = "0x00600100" },
 ]
 
@@ -139,6 +140,7 @@ member = [
   { tool = "zap", id = "40022" },
   { tool = "zap", id = "40027" },
   { tool = "nuclei", id = "sqli-error-based" },
+  { tool = "nuclei", id = "sqli-error-based", variants = ["altibase", "apachederby", "cache", "cratedb", "drizzel", "firebird", "frontbase", "h2", "hsqldb", "ibmdb2", "informix", "ingres", "mariadb", "mckoi", "memsql", "microsoftaccess", "microsoftsqlserver", "mimersql", "monetdb", "mysql", "oracle", "postgresql", "presto", "raimadatabasemanager", "sapmaxdb", "sqlite", "sybase", "vertic\u0061", "virtuoso"] },
   { tool = "nuclei", id = "time-based-sqli" },
   { tool = "burp", id = "0x00100200" },
 ]
@@ -159,7 +161,7 @@ id = "W-015"
 name = "Cross-site scripting, stored"
 place = "param"
 member = [
-  { tool = "zap", id = "40014" },
+  { tool = "zap", id = "40014", variants = ["40014-1", "40014-3"], title = "Cross Site Scripting (Persistent)" },
   { tool = "burp", id = "0x00200100" },
 ]
 
@@ -179,7 +181,7 @@ source = "run"
 name = "Open redirect"
 place = "param"
 member = [
-  { tool = "zap", id = "20019", variant = "20019-1", title = "External Redirect" },
+  { tool = "zap", id = "20019", variants = ["20019-1", "20019-2", "20019-3", "20019-4"], title = "External Redirect" },
   { tool = "nuclei", id = "open-redirect" },
   { tool = "nuclei", id = "open-redirect-bypass" },
   { tool = "burp", id = "0x00500100" },
@@ -197,12 +199,12 @@ member = [
 
 [[row]]
 id = "W-019"
-source = "run"
 name = "OS command injection"
 place = "param"
 member = [
   { tool = "zap", id = "90020" },
   { tool = "nuclei", id = "unix-command-injection" },
+  { tool = "nuclei", id = "unix-command-injection", variants = ["etc-passwd", "id-output", "time-based"] },
   { tool = "zap", id = "90037" },
   { tool = "burp", id = "0x00100100" },
 ]
@@ -214,7 +216,7 @@ place = "param"
 member = [
   { tool = "nuclei", id = "linux-lfi-fuzz" },
   { tool = "nuclei", id = "lfi-keyed" },
-  { tool = "zap", id = "6", variant = "6-5", title = "Path Traversal" },
+  { tool = "zap", id = "6", variants = ["6-1", "6-2", "6-3", "6-4", "6-5"], title = "Path Traversal" },
   { tool = "burp", id = "0x00100300" },
 ]
 
@@ -236,6 +238,7 @@ place = "param"
 member = [
   { tool = "zap", id = "90023" },
   { tool = "nuclei", id = "generic-xxe" },
+  { tool = "nuclei", id = "generic-xxe", variants = ["linux", "windows"] },
   { tool = "burp", id = "0x00100400" },
 ]
 
@@ -271,7 +274,7 @@ id = "W-027"
 name = "Session token in URL"
 place = "url"
 member = [
-  { tool = "zap", id = "3" },
+  { tool = "zap", id = "3", variants = ["3-1", "3-2"], title = "Session ID in URL Rewrite" },
   { tool = "burp", id = "0x00500700" },
 ]
 
@@ -280,7 +283,8 @@ id = "W-028"
 name = "Content type not specified"
 place = "url"
 member = [
-  { tool = "zap", id = "10019" },
+  { tool = "zap", id = "10019", variant = "10019-1", title = "Content-Type Header Missing" },
+  { tool = "nuclei", id = "http-missing-security-headers", variant = "missing-content-type" },
   { tool = "burp", id = "0x00800500" },
 ]
 
@@ -299,6 +303,7 @@ name = "HTTP TRACE method enabled"
 place = "origin"
 member = [
   { tool = "nuclei", id = "http-trace" },
+  { tool = "nuclei", id = "http-trace", variant = "trace-request" },
   { tool = "burp", id = "0x00500a00" },
 ]
 
@@ -344,3 +349,79 @@ place = "origin"
 member = [
   { tool = "zap", id = "10098" },
 ]
+
+[[row]]
+id = "W-036"
+source = "run"
+name = "Cross-Origin-Resource-Policy header missing"
+place = "origin"
+member = [
+  { tool = "zap", id = "90004", variant = "90004-1", title = "Cross-Origin-Resource-Policy Header Missing or Invalid" },
+  { tool = "nuclei", id = "http-missing-security-headers", variant = "cross-origin-resource-policy" },
+]
+
+# the header is there but wrong, not missing
+[[unknown]]
+tool = "zap"
+id = "10035"
+variants = ["10035-2", "10035-3", "10035-4", "10035-5", "10035-6", "10035-7", "10035-8"]
+
+# the header is there twice, in a meta element or malformed
+[[unknown]]
+tool = "zap"
+id = "10020"
+variants = ["10020-2", "10020-3", "10020-4"]
+
+# an obsolete header, or one that only reports
+[[unknown]]
+tool = "zap"
+id = "10038"
+variants = ["10038-2", "10038-3"]
+
+# the deprecated Feature-Policy header
+[[unknown]]
+tool = "zap"
+id = "10063"
+variants = ["10063-2"]
+
+# the attribute is there with another value
+[[unknown]]
+tool = "zap"
+id = "10054"
+variants = ["10054-2", "10054-3"]
+
+# the content type is empty, not missing
+[[unknown]]
+tool = "zap"
+id = "10019"
+variants = ["10019-2"]
+
+# the name of the server, not its version
+[[unknown]]
+tool = "zap"
+id = "10036"
+variants = ["10036-1"]
+
+# a weakness in a JSON response, not stored script
+[[unknown]]
+tool = "zap"
+id = "40014"
+variants = ["40014-2"]
+
+# the session id in the Referer header
+[[unknown]]
+tool = "zap"
+id = "3"
+variants = ["3-3"]
+
+# the OPTIONS method, not TRACE
+[[unknown]]
+tool = "nuclei"
+id = "http-trace"
+variants = ["options-request"]
+
+# no other tool reports these
+[[unknown]]
+tool = "nuclei"
+id = "http-missing-security-headers"
+variants = ["referrer-policy", "x-permitted-cross-domain-policies", "content-type-charset-specification"]

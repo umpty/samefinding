@@ -18,11 +18,23 @@ cleanup() {
 trap cleanup EXIT
 cleanup
 docker network create "$net" > /dev/null
-docker run -d --name "$app" --network "$net" --network-alias "$name.test" \
-  --cpus 1 --memory 512m --pids-limit 400 "$image" > /dev/null
+# APP_SCRIPT: a python file that serves the application on port 8000 (then IMAGE is not used).
+# APP_ENV: one setting for the container of the application, for example JAVA_TOOL_OPTIONS=...
+# AJAX=1: the spider of ZAP also runs a browser, for pages that are made by script.
+env_args=()
+if [ -n "${APP_ENV:-}" ]; then env_args=(-e "$APP_ENV"); fi
+if [ -n "${APP_SCRIPT:-}" ]; then
+  docker create --name "$app" --network "$net" --network-alias "$name.test" \
+    --cpus 1 --memory 256m --pids-limit 100 python:3.13-slim python /app.py > /dev/null
+  docker cp "$APP_SCRIPT" "$app:/app.py"
+  docker start "$app" > /dev/null
+else
+  docker run -d --name "$app" --network "$net" --network-alias "$name.test" \
+    --cpus 1 --memory 600m --pids-limit 400 "${env_args[@]}" "$image" > /dev/null
+fi
 target="http://$name.test:$port$path"
 for _ in $(seq 1 90); do
-  docker run --rm --network "$net" curlimages/curl -s -o /dev/null "$target" && break
+  docker run --rm --network "$net" curlimages/curl -sf -o /dev/null "$target" && break
   sleep 2
 done
 
@@ -46,7 +58,7 @@ echo "$target" | nuclei_run "-t /tmp/nt/http -tags cookie,cors,redirect,xss,sqli
 docker run --rm --network "$net" --cpus 1 --memory 1400m --pids-limit 400 \
   --tmpfs /zap/wrk:size=200m,uid=1000 --tmpfs /home/zap/.ZAP:size=400m,uid=1000 \
   ghcr.io/zaproxy/zaproxy:stable sh -c "
-    zap-full-scan.py -t $target -m 3 -T 12 -I -x zap.xml >&2 || true
+    zap-full-scan.py -t $target -m 3 -T 12 -I ${AJAX:+-j} -x zap.xml >&2 || true
     cat /zap/wrk/zap.xml
   " 2> /dev/null > "$out/zap.xml"
 
