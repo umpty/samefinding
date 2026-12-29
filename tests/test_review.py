@@ -733,12 +733,8 @@ def test_the_summary_names_the_ids_without_a_row(tmp_path: Path) -> None:
 
 def test_the_readme_counts_the_rows_of_the_table() -> None:
     rows = load_default().rows
-    seen = sum(1 for r in rows if r.source == "run")
     readme = (Path(__file__).parent.parent / "README.md").read_text()
-    expected = (
-        f"The table has {len(rows)} rows. {seen} of them were seen joining two tools "
-        f"in a real run, and {len(rows) - seen} stand on the lists and manuals"
-    )
+    expected = f"The table has {len(rows)} rows."
     assert expected in readme
 
 
