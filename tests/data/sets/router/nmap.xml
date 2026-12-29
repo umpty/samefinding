@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE nmaprun>
+<?xml-stylesheet href="file:///usr/bin/../share/nmap/nmap.xsl" type="text/xsl"?>
+<!-- Nmap 7.98 scan initiated Tue Dec 29 02:03:41 2026 as: /usr/bin/nmap -sV -p 80,8080,8443,9090 -&#45;script default,vuln,http-cookie-flags,http-trace,http-security-headers -oX - router.test -->
+<nmaprun scanner="nmap" args="/usr/bin/nmap -sV -p 80,8080,8443,9090 -&#45;script default,vuln,http-cookie-flags,http-trace,http-security-headers -oX - router.test" start="1798509821" startstr="Tue Dec 29 02:03:41 2026" version="7.98" xmloutputversion="1.05">
+<scaninfo type="syn" protocol="tcp" numservices="4" services="80,8080,8443,9090"/>
+<verbose level="0"/>
+<debugging level="0"/>
+<hosthint><status state="up" reason="arp-response" reason_ttl="0"/>
+<address addr="192.168.128.4" addrtype="ipv4"/>
+<address addr="02:42:C0:A8:80:04" addrtype="mac"/>
+<hostnames>
+<hostname name="router.test" type="user"/>
+</hostnames>
+</hosthint>
+<host starttime="1798509822" endtime="1798509921"><status state="up" reason="arp-response" reason_ttl="0"/>
+<address addr="192.168.128.4" addrtype="ipv4"/>
+<address addr="02:42:C0:A8:80:04" addrtype="mac"/>
+<hostnames>
+<hostname name="router.test" type="user"/>
+<hostname name="review-samefinding-router.review-samefinding" type="PTR"/>
+</hostnames>
+<ports><port protocol="tcp" portid="80"><state state="closed" reason="reset" reason_ttl="64"/><service name="http" method="table" conf="3"/></port>
+<port protocol="tcp" portid="8080"><state state="closed" reason="reset" reason_ttl="64"/><service name="http-proxy" method="table" conf="3"/></port>
+<port protocol="tcp" portid="8443"><state state="open" reason="syn-ack" reason_ttl="64"/><service name="https-alt" tunnel="ssl" method="table" conf="3"/><script id="ssl-cert" output="Subject: commonName=router.test&#xa;Not valid before: 2026-12-29T01:58:19&#xa;Not valid after:  2026-12-31T01:58:19"><table key="subject">
+<elem key="commonName">router.test</elem>
+</table>
+<table key="issuer">
+<elem key="commonName">router.test</elem>
+</table>
+<table key="pubkey">
+<elem key="type">rsa</elem>
+<elem key="bits">2048</elem>
+<elem key="modulus">shortened</elem>
+<elem key="exponent">65537</elem>
+</table>
+<table key="extensions">
+<table>
+<elem key="name">X509v3 Subject Key Identifier</elem>
+<elem key="value">5C:C3:FD:AA:51:7F:85:75:AC:01:32:C1:9B:2A:FC:09:06:F5:07:D0</elem>
+</table>
+<table>
+<elem key="name">X509v3 Basic Constraints</elem>
+<elem key="value">CA:TRUE</elem>
+<elem key="critical">true</elem>
+</table>
+</table>
+<elem key="sig_algo">sha256WithRSAEncryption</elem>
+<table key="validity">
+<elem key="notBefore">2026-12-29T01:58:19</elem>
+<elem key="notAfter">2026-12-31T01:58:19</elem>
+</table>
+<elem key="md5">dd269b981211c71a99f146cff9bdea3f</elem>
+<elem key="sha1">df0103a941e50a898e5a3b036fb025466b5a223c</elem>
+<elem key="sha256">885ab6da733d4b6f1e386ffa68c3781888d104aa3eafe119f71ceaabd1940ae7</elem>
+<elem key="pem">shortened</elem>
+</script><script id="ssl-date" output="TLS randomness does not represent time"></script><script id="http-aspnet-debug" output="ERROR: Script execution failed (use -d to debug)"/><script id="http-vuln-cve2014-3704" output="ERROR: Script execution failed (use -d to debug)"/></port>
+<port protocol="tcp" portid="9090"><state state="closed" reason="reset" reason_ttl="64"/><service name="zeus-admin" method="table" conf="3"/></port>
+</ports>
+<times srtt="42" rttvar="1609" to="100000"/>
+</host>
+<runstats><finished time="1798509921" timestr="Tue Dec 29 02:05:21 2026" summary="Nmap done at Tue Dec 29 02:05:21 2026; 1 IP address (1 host up) scanned in 100.29 seconds" elapsed="100.29" exit="success"/><hosts up="1" down="0" total="1"/>
+</runstats>
+</nmaprun>

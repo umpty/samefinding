@@ -9,6 +9,7 @@ from samefinding.model import TOOLS
 PLACES = ("origin", "cookie", "url", "param")
 STRENGTHS = ("same", "perhaps")
 SOURCES = ("run", "documentation")
+TITLE = "title:"
 SEPARATORS = ("method", "query")
 DEFAULT_SEPARATORS = {
     "origin": (),
@@ -30,6 +31,7 @@ class Member:
     strength: str
     why: str
     title: str = ""
+    guess: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,7 +56,12 @@ class Table:
         self.rows = rows
         self.version = version
         self.unknown = unknown
-        self._known_ids: set[tuple[str, str]] = set()
+        self.unknown_titles = {
+            (tool, tool_id, name.removeprefix(TITLE))
+            for tool, tool_id, name in unknown
+            if name.startswith(TITLE)
+        }
+        self._rows_of: dict[tuple[str, str], set[str]] = {}
         self._exact: dict[tuple[str, str, str], tuple[Row, Member]] = {}
         self._any: dict[tuple[str, str], tuple[Row, Member]] = {}
         self._titles: dict[tuple[str, str, str], tuple[Row, Member]] = {}
@@ -68,7 +75,7 @@ class Table:
             raise TableError(f"row {row.id} is defined twice")
         self._ids.add(row.id)
         for member in row.members:
-            self._known_ids.add((member.tool, member.tool_id))
+            self._rows_of.setdefault((member.tool, member.tool_id), set()).add(row.id)
             key = (member.tool, member.tool_id, member.variant)
             if member.variant:
                 if key in self._exact:
@@ -88,6 +95,14 @@ class Table:
                     raise TableError(f"{member.tool} {member.tool_id} is in two rows")
                 self._any[short] = (row, member)
 
+    def knows(self, tool: str, tool_id: str) -> bool:
+        return (tool, tool_id) in self._rows_of
+
+    def named_unknown(self, tool: str, tool_id: str, variant: str, title: str) -> bool:
+        if variant:
+            return (tool, tool_id, variant) in self.unknown
+        return (tool, tool_id, title.strip().lower()) in self.unknown_titles
+
     def lookup(
         self, tool: str, tool_id: str, variant: str, title: str = ""
     ) -> tuple[Row, Member] | None:
@@ -100,20 +115,19 @@ class Table:
         if found:
             return found
         titled = self._titles.get((tool, tool_id, title.strip().lower()))
-        if titled:
+        if titled or (tool, tool_id, title.strip().lower()) in self.unknown_titles:
             return titled
         return self._doubt(tool, tool_id, UNKNOWN_VARIANT)
 
     def _doubt(self, tool: str, tool_id: str, why: str) -> tuple[Row, Member] | None:
-        row = self._varied.get((tool, tool_id)) or (
-            self._any[(tool, tool_id)][0] if (tool, tool_id) in self._any else None
-        )
-        if row is None:
+        ids = self._rows_of.get((tool, tool_id), set())
+        if len(ids) != 1:
             return None
-        return row, Member(tool, tool_id, "", "perhaps", why)
+        row = next(r for r in self.rows if r.id in ids)
+        return row, Member(tool, tool_id, "", "perhaps", why, guess=True)
 
-    def extended(self, rows: list[Row]) -> Table:
-        return Table([*self.rows, *rows], self.version, self.unknown)
+    def extended(self, rows: list[Row], unknown: frozenset[tuple[str, str, str]]) -> Table:
+        return Table([*self.rows, *rows], self.version, self.unknown | unknown)
 
 
 def _members(raw: object, row_id: str) -> list[Member]:
@@ -139,9 +153,10 @@ def _unknown(raw: object) -> set[tuple[str, str, str]]:
         raise TableError("an unknown entry is not a table")
     tool, tool_id = str(raw.get("tool", "")), str(raw.get("id", ""))
     variants = [str(v) for v in raw.get("variants", [])]
+    titles = [str(v).lower() for v in raw.get("titles", [])]
     if tool not in TOOLS or not tool_id or not variants:
         raise TableError(f"unknown entry {raw!r} needs a known tool, an id and variants")
-    return {(tool, tool_id, v) for v in variants}
+    return {(tool, tool_id, v) for v in variants} | {(tool, tool_id, TITLE + v) for v in titles}
 
 
 def parse(text: str) -> tuple[list[Row], int]:
@@ -197,6 +212,4 @@ def load_with(extra: Path | None) -> Table:
     except InputError as error:
         raise TableError(f"cannot read the table: {error}") from error
     rows, _version, unknown = parse_all(text)
-    extended = table.extended(rows)
-    extended.unknown = table.unknown | unknown
-    return extended
+    return table.extended(rows, unknown)

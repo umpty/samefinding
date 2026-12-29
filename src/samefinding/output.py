@@ -82,6 +82,8 @@ def unit_info(unit: Unit, with_evidence: bool) -> dict[str, object]:
         data["cves"] = list(claim.cves)
     if claim.systemic:
         data["systemic"] = True
+    if unit.guessed:
+        data["not_in_table"] = True
     if with_evidence and claim.evidence:
         data["evidence"] = claim.evidence
     return data

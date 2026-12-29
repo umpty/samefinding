@@ -197,7 +197,7 @@ def test_two_scripts_of_one_page_are_two_findings() -> None:
 def test_names_are_cut_before_the_value() -> None:
     assert clean_name("JSESSIONID=B7E1; Path=/x; HttpOnly") == "JSESSIONID"
     assert clean_name("sid") == "sid"
-    assert clean_name("a b") == ""
+    assert clean_name("a\tb") == ""
     assert clean_name("=value") == ""
     assert clean_name("x" * 500) == ""
     assert clean_name("na\x1bme") == ""

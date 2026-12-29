@@ -9,14 +9,27 @@ _ZAP_RISK = {"0": "info", "1": "low", "2": "medium", "3": "high"}
 _BURP_RISK = {"information": "info", "low": "low", "medium": "medium", "high": "high"}
 
 
-_NAME = re.compile(r"^[A-Za-z0-9!#$%&'*+.^_`|~:@\[\]()/?-]{1,100}$")
+_NAME = re.compile(r"^[A-Za-z0-9!#$%&'*+.^_`|~:@\[\]()/?{}<>, -]{1,100}$")
+MAX_ADDRESS = 2000
+
+
+def _address(text: str) -> str:
+    if text.startswith("//"):
+        place = parse_place(text[2:], Limits())
+        return place.origin_text() + (place.path or "") if place.host else ""
+    if "://" in text:
+        place = parse_place(text, Limits())
+        return place.origin_text() + (place.path or "") if place.host else ""
+    path = text.split("?", 1)[0].split("#", 1)[0]
+    path = "/".join(part.split(";", 1)[0] for part in path.split("/"))
+    return path if _NAME.match(path) else ""
 
 
 def clean_name(text: str) -> str:
-    if "://" in text:
-        place = parse_place(text.strip(), Limits())
-        return place.origin_text() + (place.path or "") if place.host else ""
-    head = text.split("=", 1)[0].split(";", 1)[0].strip()
+    stripped = text.strip()
+    if len(stripped) <= MAX_ADDRESS and ("://" in stripped or stripped.startswith(("//", "/"))):
+        return _address(stripped)
+    head = stripped.split("=", 1)[0].split(";", 1)[0].strip()
     return head if _NAME.match(head) else ""
 
 
