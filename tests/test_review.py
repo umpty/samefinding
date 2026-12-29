@@ -742,10 +742,15 @@ def test_the_readme_counts_the_rows_of_the_table() -> None:
     assert expected in readme
 
 
-def test_an_unlisted_variant_of_a_listed_id_is_in_no_row() -> None:
-    cookie = claim("zap", "10011", variant="10011-2", names=("sid",))
-    outcome = run(cookie)
-    assert outcome.findings[0].row is None
+def test_an_unlisted_variant_of_a_listed_id_is_a_doubt_and_a_named_one_is_no_row() -> None:
+    other = claim("nuclei", "cookies-without-secure", names=("sid",))
+    odd = claim("zap", "10011", variant="10011-2", names=("sid",))
+    outcome = run(other, odd)
+    assert not joined(outcome, other, odd)
+    assert perhaps_between(outcome, other, odd)
+    assert "10011-2" in outcome.perhaps[0].reason
+    named = claim("zap", "10020", variant="10020-2", at="https://shop.test:8443/", names=())
+    assert run(named).findings[0].row is None
 
 
 def test_only_the_first_results_of_a_group_are_compared_with_a_result_that_misses_a_part(

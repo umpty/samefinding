@@ -6,7 +6,7 @@ Recognises the same finding in the result files of several security scanners and
 
 Not released yet.
 
-It reads nuclei, ZAP, Burp and nmap files and nothing else: it opens no connection and starts no program. A table that people check says which template of nuclei, which rule (and which variant of it) of ZAP and which issue type of Burp are the same weakness. Two results are joined only when the table says so and the page, the parameter and the kind of the name agree. When the table or the place leaves a doubt, the pair is listed as "perhaps" with its reason, and not joined. A result that is in no row of the table is not compared with other tools, and the output lists which ones those are, by tool and id.
+It reads nuclei, ZAP, Burp and nmap files and nothing else: it opens no connection and starts no program. A table that people check says which template of nuclei, which rule (and which variant of it) of ZAP and which issue type of Burp are the same weakness. Two results are joined only when the table says so and the page, the parameter and the kind of the name agree. When the table or the place leaves a doubt, the pair is listed as "perhaps" with its reason, and not joined. A name that ZAP gives does not say whether it is a query parameter or a cookie. A GET result whose name is not in its own query is treated as no parameter and left as a doubt; a made up file can still join a cookie and a parameter of one name. A result that is in no row of the table is not compared with other tools, and the output lists which ones those are, by tool and id.
 
 ## Install and update
 
@@ -58,11 +58,11 @@ Exit codes: 0 done, 1 failed, 2 wrong usage, 3 done but something could not be r
 
 ## How well it joins
 
-On the scans of two applications (a small one of our own and VulnerableApp: 133 results, 15 weaknesses that two of nuclei, ZAP and nmap saw) it put each of the 15 into one finding, and scanfuse 1.5.0 none; no finding of samefinding held two kinds of weakness, and one finding of scanfuse held five (the headers of one nuclei template). Those are two small sets that I labelled by kind, page and parameter, so they show that the idea works and not how often: [docs/brief.md](docs/brief.md) has the table per kind and `bench/compare.py` repeats it.
+On the scans of four applications (a small one of our own, the same with a login form, BodgeIt and VulnerableApp: 251 results), 27 weaknesses were seen by two of nuclei, ZAP and nmap. samefinding put 25 of them into one finding each and listed the other 2 (a cookie without SameSite) as a doubt with its reason; scanfuse 1.5.0 joined none. No finding of samefinding held two kinds of weakness, and one finding of scanfuse in each set held five (the headers of one nuclei template, `http-missing-security-headers`). Those are small sets that I labelled by kind, page and parameter, and they hold headers, cookies and one injection each from a lab: they show that the idea works and not how often. The spider of ZAP reached only a few pages of BodgeIt and VulnerableApp, so no injection was seen there. [docs/brief.md](docs/brief.md) has the table per kind, and `bench/compare.py` repeats it. The scans are kept as files in `bench/data`, and `tests/test_golden.py` holds the expected result of each, so that a change that moves a finding shows at once.
 
 ## What the table covers
 
-The table has 34 rows. 13 of them were seen joining two tools in a real run, and 21 stand on the lists and manuals of the tools only. `samefinding table` says which is which.
+The table has 35 rows. 13 of them were seen joining two tools in a real run, and 22 stand on the lists and manuals of the tools only. `samefinding table` says which is which.
 
 ## What it does not do
 

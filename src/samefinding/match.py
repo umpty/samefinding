@@ -136,6 +136,8 @@ def _build_units(claims: list[Claim], table: Table, links: list[Link]) -> list[U
             names = list(dict.fromkeys(usable)) or [None]
         elif row is not None and row.place == "param":
             usable = usable if claim.name_kind in ("unknown", "parameter") else []
+            if claim.tool == "zap" and claim.method == "GET":
+                usable = [n for n in usable if n in claim.place.query_names]
             names = list(dict.fromkeys(usable)) or [None]
         elif row is None:
             names = ["|".join(sorted(claim.names))] if claim.names else [""]
@@ -195,7 +197,8 @@ def _fill_keys(unit: Unit) -> None:
         if unit.name is None:
             missing.append("name")
     others = [(n, d) for n, d in place.query if n != unit.name]
-    if kind in ("url", "param"):
+    separate = unit.row.separate_by if unit.row is not None else ("method", "query")
+    if "query" in separate:
         unit.extra = "&".join(f"{n}={d}" for n, d in others)
         unit.extra_names = tuple(n for n, _d in others)
     if unit.row is None:
@@ -233,7 +236,10 @@ class _Matcher:
 
     def _join_bucket(self, members: list[Unit]) -> None:
         schemes = {u.claim.place.scheme for u in members if u.claim.place.scheme}
+        row = members[0].row
         methods = {u.claim.method for u in members if u.claim.method}
+        if row is None or "method" not in row.separate_by:
+            methods = set()
         subgroups: dict[tuple[str, str, str, str], list[Unit]] = defaultdict(list)
         for unit in members:
             scheme = (unit.claim.place.scheme or "?") if len(schemes) > 1 else ""

@@ -2,6 +2,7 @@ import re
 
 from samefinding.limits import Limits
 from samefinding.model import SEVERITIES, UNKNOWN
+from samefinding.place import parse_place
 
 CVE = re.compile(r"\bCVE[-_]?(\d{4})[-_](\d{4,7})\b", re.IGNORECASE)
 _ZAP_RISK = {"0": "info", "1": "low", "2": "medium", "3": "high"}
@@ -12,6 +13,9 @@ _NAME = re.compile(r"^[A-Za-z0-9!#$%&'*+.^_`|~:@\[\]()/?-]{1,100}$")
 
 
 def clean_name(text: str) -> str:
+    if "://" in text:
+        place = parse_place(text.strip(), Limits())
+        return place.origin_text() + (place.path or "") if place.host else ""
     head = text.split("=", 1)[0].split(";", 1)[0].strip()
     return head if _NAME.match(head) else ""
 

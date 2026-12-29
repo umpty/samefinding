@@ -92,11 +92,18 @@ def _digest(value: str) -> str:
     return hashlib.sha256(unquote_plus(value).encode("utf-8", "replace")).hexdigest()[:8]
 
 
+NAMELESS = "(value without a name)"
+
+
 def _query(query: str) -> tuple[tuple[str, str], ...]:
     seen: dict[str, str] = {}
     for piece in query.split("&"):
-        name, _sep, value = piece.partition("=")
-        if name and len(name) <= MAX_QUERY_NAME and not _CONTROL.search(name):
+        if not piece or _CONTROL.search(piece):
+            continue
+        name, separator, value = piece.partition("=")
+        if not separator:
+            seen.setdefault(NAMELESS, _digest(piece))
+        elif name and len(name) <= MAX_QUERY_NAME:
             seen.setdefault(name, _digest(value))
     return tuple(sorted(seen.items()))[:MAX_QUERY_PARAMS]
 

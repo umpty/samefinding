@@ -17,7 +17,7 @@ People who test web applications and servers with nuclei, ZAP, Burp and nmap and
 
 ## Prior art
 
-Run on the scans of `bench/data`: nuclei 3.11.1 with its templates of 28 and 29 December 2026, ZAP 2.17.1 (full scan) and nmap 7.98, each in a container against a small application of our own (`lab/`, 96 results) and against VulnerableApp (`lab/measure.sh`, 37 results).
+Run on the scans of `bench/data`: nuclei 3.11.1 with its templates of 28 and 29 December 2026, ZAP 2.17.1 (full scan) and nmap 7.98, each in a container against a small application of our own (`lab/`, 96 results), the same with a login form (`lab/shopapp.py`, 73), BodgeIt (45) and VulnerableApp (37), made with `lab/measure.sh`.
 
 | Tool | Used or read | Gets right | Gets wrong | We take |
 |---|---|---|---|---|
@@ -28,25 +28,26 @@ Run on the scans of `bench/data`: nuclei 3.11.1 with its templates of 28 and 29 
 
 ## What makes this one worth using
 
-1. It knows that two tools mean the same thing, and says why. On the scans of two applications (a small one of our own and VulnerableApp, scanned with nuclei, ZAP and nmap) it put all 15 weaknesses that two tools saw into one finding each, and scanfuse 1.5.0 none. Counted by weakness (kind, page, parameter) with labels taken from the words of the titles and not from the table, in `bench/compare.py`; the two sets are small and the numbers show that the idea works, not how often.
-2. It aims at joining nothing that is different: a join needs a row in the table, the same page, the same other parameters of the query, the same method and the same kind of name, and every doubt is listed as "perhaps" with its reason. On the same two sets no finding of samefinding holds two kinds of weakness. A first independent review found joins that broke this (variants of ZAP rules, pages chosen in the query, methods, scripts); they are repaired, each with a test. Whether others remain is what the next review has to find.
+1. It knows that two tools mean the same thing, and says why. On the scans of four applications (a small one of our own, the same with a login form, BodgeIt and VulnerableApp, scanned with nuclei, ZAP and nmap), 27 weaknesses were seen by two tools: samefinding put 25 into one finding each and listed the other 2 as a doubt, scanfuse 1.5.0 joined none. Counted by weakness (kind, page, parameter) with labels taken from the words of the titles and not from the table, in `bench/compare.py`; the sets are small and the numbers show that the idea works, not how often.
+2. It aims at joining nothing that is different: a join needs a row in the table, the same page, the same kind of name and, for the rows where it matters, the same other parameters of the query and the same method; every doubt is listed as "perhaps" with its reason. On the same four sets no finding of samefinding holds two kinds of weakness. Two independent reviews found joins that broke this or joins that were lost by the repair (variants of ZAP rules, pages chosen in the query, methods on every row, rows that no longer joined); each is repaired with a test, and the real scans are kept as files with their expected result.
 
-The comparison per kind is printed by `python bench/compare.py bench/data/lab.tar.gz bench/data/vulnapp.tar.gz`:
+The comparison per kind is printed by `python bench/compare.py bench/data/*.tar.gz`:
 
 | Kind of weakness | Seen by two tools | samefinding joined all | scanfuse joined all |
 |---|---|---|---|
 | cookie without Secure | 2 | 2 | 0 |
-| cookie without HttpOnly | 1 | 1 | 0 |
-| header missing: clickjacking | 2 | 2 | 0 |
-| header missing: CSP | 2 | 2 | 0 |
+| cookie without HttpOnly | 2 | 2 | 0 |
+| cookie without SameSite | 2 | 0 (2 doubts) | 0 |
+| header missing: clickjacking | 4 | 4 | 0 |
+| header missing: CSP | 4 | 4 | 0 |
 | header missing: HSTS | 1 | 1 | 0 |
-| header missing: nosniff | 2 | 2 | 0 |
-| header missing: permissions policy | 2 | 2 | 0 |
+| header missing: nosniff | 4 | 4 | 0 |
+| header missing: permissions policy | 4 | 4 | 0 |
 | open redirect | 1 | 1 | 0 |
 | SQL injection | 1 | 1 | 0 |
-| reflected XSS | 1 | 1 | 0 |
+| reflected XSS | 2 | 2 | 0 |
 
-The application of our own gives 11 of these and VulnerableApp 4 (all headers). Its spider reaches only the front page of VulnerableApp, so no injection is seen there; Juice Shop could not be scanned in the same way and BodgeIt does not start on this machine (the Java machine crashes). The first review counted two other applications by hand and found 10 of 12 weaknesses joined before these repairs.
+scanfuse folds the results of one nuclei template that has one name per header (`http-missing-security-headers`, matcher names `strict-transport-security`, `x-frame-options` and others) into one finding with one place, in each of the four sets. The spider of ZAP reached only a few pages of BodgeIt and VulnerableApp (6 and 1 URLs), so no injection was seen there; the count of the first review (10 of 12 weaknesses on two applications, with another ZAP setting) was not repeated.
 
 ## Stack
 

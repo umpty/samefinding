@@ -1,0 +1,178 @@
+{
+ "nuclei": {
+  "codeigniter-env": [],
+  "cookies-without-httponly": [],
+  "cookies-without-secure": [],
+  "crlf-injection": [],
+  "dir-listing": [],
+  "directory-listing": [
+   "links"
+  ],
+  "dom-xss": [],
+  "generic-env": [],
+  "generic-xxe": [
+   "linux",
+   "windows"
+  ],
+  "http-missing-security-headers": [
+   "content-security-policy",
+   "content-type-charset-specification",
+   "cross-origin-embedder-policy",
+   "cross-origin-opener-policy",
+   "cross-origin-resource-policy",
+   "missing-content-type",
+   "permissions-policy",
+   "referrer-policy",
+   "strict-transport-security",
+   "x-content-type-options",
+   "x-frame-options",
+   "x-permitted-cross-domain-policies"
+  ],
+  "http-trace": [
+   "options-request",
+   "trace-request"
+  ],
+  "laravel-env": [],
+  "lfi-keyed": [],
+  "linux-lfi-fuzz": [],
+  "missing-cookie-samesite-strict": [],
+  "open-redirect": [],
+  "open-redirect-bypass": [],
+  "reflected-xss": [],
+  "reflection-ssti": [],
+  "robots-txt": [],
+  "robots-txt-endpoint": [],
+  "sqli-error-based": [
+   "altibase",
+   "apachederby",
+   "cache",
+   "cratedb",
+   "drizzel",
+   "firebird",
+   "frontbase",
+   "h2",
+   "hsqldb",
+   "ibmdb2",
+   "informix",
+   "ingres",
+   "mariadb",
+   "mckoi",
+   "memsql",
+   "microsoftaccess",
+   "microsoftsqlserver",
+   "mimersql",
+   "monetdb",
+   "mysql",
+   "oracle",
+   "postgresql",
+   "presto",
+   "raimadatabasemanager",
+   "sapmaxdb",
+   "sqlite",
+   "sybase",
+   "vertic\u0061",
+   "virtuoso"
+  ],
+  "time-based-sqli": [],
+  "unix-command-injection": [
+   "etc-passwd",
+   "id-output",
+   "time-based"
+  ]
+ },
+ "zap": {
+  "0": {},
+  "10010": {},
+  "10011": {},
+  "10017": {},
+  "10019": {
+   "10019-1": "Content-Type Header Missing",
+   "10019-2": "Content-Type Header Empty"
+  },
+  "10020": {
+   "10020-1": "Missing Anti-clickjacking Header",
+   "10020-2": "Multiple X-Frame-Options Header Entries",
+   "10020-3": "X-Frame-Options Defined via META (Non-compliant with Spec)",
+   "10020-4": "X-Frame-Options Setting Malformed"
+  },
+  "10021": {},
+  "10033": {},
+  "10035": {
+   "10035-1": "Strict-Transport-Security Header Not Set",
+   "10035-2": "Strict-Transport-Security Disabled",
+   "10035-3": "Strict-Transport-Security Multiple Header Entries (Non-compliant with Spec)",
+   "10035-4": "Strict-Transport-Security Header on Plain HTTP Response",
+   "10035-5": "Strict-Transport-Security Missing Max-Age (Non-compliant with Spec)",
+   "10035-6": "Strict-Transport-Security Defined via META (Non-compliant with Spec)",
+   "10035-7": "Strict-Transport-Security Max-Age Malformed (Non-compliant with Spec)",
+   "10035-8": "Strict-Transport-Security Malformed Content (Non-compliant with Spec)"
+  },
+  "10036": {
+   "10036-1": "Server Leaks its Webserver Application via &#34;Server&#34; HTTP Response Header Field",
+   "10036-2": "Server Leaks Version Information via &#34;Server&#34; HTTP Response Header Field"
+  },
+  "10037": {},
+  "10038": {
+   "10038-1": "Content Security Policy (CSP) Header Not Set",
+   "10038-2": "Obsolete Content Security Policy (CSP) Header Found",
+   "10038-3": "Content Security Policy (CSP) Report-Only Header Found"
+  },
+  "10040": {},
+  "10054": {
+   "10054-1": "Cookie without SameSite Attribute",
+   "10054-2": "Cookie with SameSite Attribute None",
+   "10054-3": "Cookie with Invalid SameSite Attribute"
+  },
+  "10063": {
+   "10063-1": "Permissions Policy Header Not Set",
+   "10063-2": "Deprecated Feature Policy Header Set"
+  },
+  "10095": {},
+  "10098": {},
+  "10202": {},
+  "2": {},
+  "20019": {
+   "20019-1": "External Redirect",
+   "20019-2": "External Redirect",
+   "20019-3": "External Redirect",
+   "20019-4": "External Redirect"
+  },
+  "3": {
+   "3-1": "Session ID in URL Rewrite",
+   "3-2": "Session ID in URL Rewrite",
+   "3-3": "Referer Exposes Session ID"
+  },
+  "40003": {},
+  "40012": {},
+  "40014": {
+   "40014-1": "Cross Site Scripting (Persistent)",
+   "40014-2": "Cross Site Scripting Weakness (Persistent in JSON Response)",
+   "40014-3": "Cross Site Scripting (Persistent)"
+  },
+  "40018": {},
+  "40019": {},
+  "40020": {},
+  "40021": {},
+  "40022": {},
+  "40026": {},
+  "40027": {},
+  "40034": {},
+  "6": {
+   "6-1": "Path Traversal",
+   "6-2": "Path Traversal",
+   "6-3": "Path Traversal",
+   "6-4": "Path Traversal",
+   "6-5": "Path Traversal"
+  },
+  "90004": {
+   "90004-1": "Cross-Origin-Resource-Policy Header Missing or Invalid",
+   "90004-2": "Cross-Origin-Embedder-Policy Header Missing or Invalid",
+   "90004-3": "Cross-Origin-Opener-Policy Header Missing or Invalid"
+  },
+  "90020": {},
+  "90023": {},
+  "90035": {},
+  "90036": {},
+  "90037": {}
+ }
+}

@@ -1,0 +1,82 @@
+{
+ "bodgeit": {
+  "findings": 34,
+  "joined_across_tools": [
+   "W-005 nuclei+zap x2",
+   "W-006 nuclei+zap x2",
+   "W-007 nuclei+zap x5",
+   "W-008 nuclei+zap x5",
+   "W-009 nuclei+zap x2",
+   "W-010 nuclei+zap x2",
+   "W-036 nuclei+zap x2"
+  ],
+  "perhaps": 1,
+  "perhaps_reasons": {
+   "the nuclei template reports a SameSite value that is not Strict, ZAP r": 1
+  },
+  "results": 45,
+  "skipped": 0,
+  "without_row": 21
+ },
+ "lab": {
+  "findings": 51,
+  "joined_across_tools": [
+   "W-001 nuclei+zap x2",
+   "W-001 nuclei+zap x2",
+   "W-002 nuclei+zap x2",
+   "W-004 nuclei+zap x6",
+   "W-005 nuclei+zap x5",
+   "W-006 nuclei+zap x5",
+   "W-007 nuclei+zap x6",
+   "W-008 nuclei+zap x6",
+   "W-009 nuclei+zap x6",
+   "W-010 nuclei+zap x6",
+   "W-013 nuclei+zap x2",
+   "W-014 nuclei+zap x2",
+   "W-017 nuclei+zap x3"
+  ],
+  "perhaps": 0,
+  "perhaps_reasons": {},
+  "results": 96,
+  "skipped": 0,
+  "without_row": 19
+ },
+ "login": {
+  "findings": 39,
+  "joined_across_tools": [
+   "W-002 nuclei+zap x6",
+   "W-005 nuclei+zap x6",
+   "W-006 nuclei+zap x6",
+   "W-007 nuclei+zap x6",
+   "W-008 nuclei+zap x6",
+   "W-009 nuclei+zap x4",
+   "W-010 nuclei+zap x4",
+   "W-014 nuclei+zap x2",
+   "W-036 nuclei+zap x4"
+  ],
+  "perhaps": 1,
+  "perhaps_reasons": {
+   "the nuclei template reports a SameSite value that is not Strict, ZAP r": 1
+  },
+  "results": 73,
+  "skipped": 0,
+  "without_row": 15
+ },
+ "vulnapp": {
+  "findings": 25,
+  "joined_across_tools": [
+   "W-005 nuclei+zap x2",
+   "W-006 nuclei+zap x2",
+   "W-007 nuclei+zap x5",
+   "W-008 nuclei+zap x5",
+   "W-009 nuclei+zap x2",
+   "W-010 nuclei+zap x2",
+   "W-036 nuclei+zap x2"
+  ],
+  "perhaps": 0,
+  "perhaps_reasons": {},
+  "results": 37,
+  "skipped": 0,
+  "without_row": 16
+ }
+}
