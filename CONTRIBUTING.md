@@ -23,3 +23,5 @@ runs the lint, tests and audit of CI. `make fmt` formats. A change is ready when
 `lab/measure.sh NAME IMAGE PORT PATH OUTPUT_DIR` scans a practice application with the real scanners, and `bench/scanfuse.sh REPORT FILE...` makes the scanfuse 1.5.0 report for the same files. `python bench/compare.py ARCHIVE...` counts the weaknesses that two tools saw and how samefinding and scanfuse put them together, for the archives in `bench/data`. `python bench/budgets.py` measures the budgets.
 
 The test of the SARIF output fetches the official schema from a pinned commit of the OASIS repository (and checks its hash), so that a copy of it is not kept here. Offline it is skipped, in CI it must run.
+
+`tests/data/sets` holds the scans of the reviewer's own small server (nuclei, ZAP, nmap, with the labels that were written before samefinding ran): `router` and `login`. `tests/test_sets.py` counts the weaknesses seen by two tools that are joined, in doubt, double without a word, or wrongly joined, and holds the count. The certificate in the nmap file was shortened for the spelling check.

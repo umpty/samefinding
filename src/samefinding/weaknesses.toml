@@ -365,54 +365,63 @@ member = [
 tool = "zap"
 id = "10035"
 variants = ["10035-2", "10035-3", "10035-4", "10035-5", "10035-6", "10035-7", "10035-8"]
+titles = ["Strict-Transport-Security Defined via META (Non-compliant with Spec)", "Strict-Transport-Security Disabled", "Strict-Transport-Security Header on Plain HTTP Response", "Strict-Transport-Security Malformed Content (Non-compliant with Spec)", "Strict-Transport-Security Max-Age Malformed (Non-compliant with Spec)", "Strict-Transport-Security Missing Max-Age (Non-compliant with Spec)", "Strict-Transport-Security Multiple Header Entries (Non-compliant with Spec)"]
 
 # the header is there twice, in a meta element or malformed
 [[unknown]]
 tool = "zap"
 id = "10020"
 variants = ["10020-2", "10020-3", "10020-4"]
+titles = ["Multiple X-Frame-Options Header Entries", "X-Frame-Options Defined via META (Non-compliant with Spec)", "X-Frame-Options Setting Malformed"]
 
 # an obsolete header, or one that only reports
 [[unknown]]
 tool = "zap"
 id = "10038"
 variants = ["10038-2", "10038-3"]
+titles = ["Content Security Policy (CSP) Report-Only Header Found", "Obsolete Content Security Policy (CSP) Header Found"]
 
 # the deprecated Feature-Policy header
 [[unknown]]
 tool = "zap"
 id = "10063"
 variants = ["10063-2"]
+titles = ["Deprecated Feature Policy Header Set"]
 
 # the attribute is there with another value
 [[unknown]]
 tool = "zap"
 id = "10054"
 variants = ["10054-2", "10054-3"]
+titles = ["Cookie with Invalid SameSite Attribute", "Cookie with SameSite Attribute None"]
 
 # the content type is empty, not missing
 [[unknown]]
 tool = "zap"
 id = "10019"
 variants = ["10019-2"]
+titles = ["Content-Type Header Empty"]
 
 # the name of the server, not its version
 [[unknown]]
 tool = "zap"
 id = "10036"
 variants = ["10036-1"]
+titles = ["Server Leaks its Webserver Application via &#34;Server&#34; HTTP Response Header Field"]
 
 # a weakness in a JSON response, not stored script
 [[unknown]]
 tool = "zap"
 id = "40014"
 variants = ["40014-2"]
+titles = ["Cross Site Scripting Weakness (Persistent in JSON Response)"]
 
 # the session id in the Referer header
 [[unknown]]
 tool = "zap"
 id = "3"
 variants = ["3-3"]
+titles = ["Referer Exposes Session ID"]
 
 # the OPTIONS method, not TRACE
 [[unknown]]

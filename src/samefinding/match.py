@@ -10,6 +10,8 @@ MAX_PERHAPS_PER_UNIT = 20
 MAX_COMPARISONS = 5_000_000
 MAX_HEADS = 20
 ID_LENGTH = 8
+KEEPS = "its results keep their own title"
+ZAP_NAME_DOUBT = "ZAP does not say whether this is a cookie or a parameter"
 MAX_UNMATCHED = 50
 MAX_EXAMINED = 200
 PAIR = 2
@@ -33,6 +35,7 @@ class Unit:
     rest: tuple[str, ...] = ()
     missing: tuple[str, ...] = ()
     extra: str = ""
+    guessed: bool = False
     extra_names: tuple[str, ...] = ()
 
     @property
@@ -121,7 +124,31 @@ def _weak_reason(member: Member | None, state: str) -> str:
     return ""
 
 
-def _build_units(claims: list[Claim], table: Table, links: list[Link]) -> list[Unit]:
+def _table_note(claim: Claim, member: Member | None, table: Table) -> str | None:
+    if not (member is None or member.guess) or not table.knows(claim.tool, claim.tool_id):
+        return None
+    if table.named_unknown(claim.tool, claim.tool_id, claim.variant, claim.title):
+        return None
+    which = claim.variant or claim.title
+    return f"{claim.tool} {claim.tool_id}: {which!r} is not in the table: {KEEPS}"
+
+
+def _unsure_name(claim: Claim, name: str | None, row: Row | None) -> bool:
+    return (
+        row is not None
+        and row.place == "param"
+        and claim.tool == "zap"
+        and claim.method == "GET"
+        and bool(name)
+        and "/" not in (name or "")
+        and name not in claim.place.query_names
+    )
+
+
+def _build_units(
+    claims: list[Claim], table: Table, links: list[Link]
+) -> tuple[list[Unit], list[str]]:
+    notes: dict[str, None] = {}
     names_of: dict[str, set[str]] = defaultdict(set)
     for link in links:
         names_of[link.address].add(link.name)
@@ -129,6 +156,9 @@ def _build_units(claims: list[Claim], table: Table, links: list[Link]) -> list[U
     for claim in claims:
         found = table.lookup(claim.tool, claim.tool_id, claim.variant, claim.title)
         row, member = found or (None, None)
+        note = _table_note(claim, member, table)
+        if note:
+            notes[note] = None
         names: list[str | None]
         usable = list(claim.names)
         if row is not None and row.place == "cookie":
@@ -136,8 +166,6 @@ def _build_units(claims: list[Claim], table: Table, links: list[Link]) -> list[U
             names = list(dict.fromkeys(usable)) or [None]
         elif row is not None and row.place == "param":
             usable = usable if claim.name_kind in ("unknown", "parameter") else []
-            if claim.tool == "zap" and claim.method == "GET":
-                usable = [n for n in usable if n in claim.place.query_names]
             names = list(dict.fromkeys(usable)) or [None]
         elif row is None:
             names = ["|".join(sorted(claim.names))] if claim.names else [""]
@@ -171,11 +199,13 @@ def _build_units(claims: list[Claim], table: Table, links: list[Link]) -> list[U
                     shares_address=shares,
                     fingerprint="",
                     state_class=_state_class(claim.state),
-                    weak=_weak_reason(member, claim.state),
+                    weak=_weak_reason(member, claim.state)
+                    or (ZAP_NAME_DOUBT if _unsure_name(claim, name, row) else ""),
+                    guessed=member is not None and member.guess,
                     group=group,
                 )
             )
-    return units
+    return units, list(notes)
 
 
 def _fill_keys(unit: Unit) -> None:
@@ -480,7 +510,7 @@ def _reasons(finding: Finding) -> list[str]:
 def match(
     claims: list[Claim], links: list[Link], table: Table, apart: set[frozenset[str]]
 ) -> Outcome:
-    units = _build_units(claims, table, links)
+    units, table_notes = _build_units(claims, table, links)
     for unit in units:
         _fill_keys(unit)
     matcher = _Matcher(units, apart)
@@ -496,11 +526,11 @@ def match(
         kind = (
             "cve"
             if any(u.index in matcher.cve_joined for u in members)
-            else ("table" if members[0].row else "same-tool")
+            else ("table" if members[0].row and not members[0].guessed else "same-tool")
         )
         if len(members) == 1:
             kind = "single"
-        row = next((u.row for u in members if u.row), None)
+        row = next((u.row for u in members if u.row and not u.guessed), None)
         finding = Finding("", _finding_key(members, kind), row, kind, members)
         _severity(finding)
         finding.reasons = _reasons(finding)
@@ -509,13 +539,13 @@ def match(
     _assign_ids(findings)
     perhaps = _perhaps_list(matcher, root_of)
     unplaced = sum(1 for u in units if u.host is None)
-    return Outcome(findings, perhaps, unplaced, matcher.notes, _unmatched(units))
+    return Outcome(findings, perhaps, unplaced, [*matcher.notes, *table_notes], _unmatched(units))
 
 
 def _unmatched(units: list[Unit]) -> list[tuple[str, str, int]]:
     seen: dict[str, tuple[str, str]] = {}
     for unit in units:
-        if unit.row is None:
+        if unit.row is None or unit.guessed:
             seen.setdefault(unit.claim.ref, (unit.claim.tool, unit.claim.tool_id))
     counts = Counter(seen.values())
     ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))

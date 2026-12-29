@@ -88,14 +88,29 @@ def test_every_variant_a_tool_can_report_has_a_row_or_is_named_unknown() -> None
     assert checked > 80
 
 
-def test_a_variant_that_is_in_no_list_is_a_doubt_for_every_id_of_the_table() -> None:
+def test_a_variant_that_is_in_no_list_is_a_doubt_for_every_id_of_one_row() -> None:
     table = load_default()
     for row in table.rows:
         for member in row.members:
             found = table.lookup(member.tool, member.tool_id, "unlisted-variant-99")
-            assert found is not None, (row.id, member)
-            assert found[1].strength == "perhaps"
-            assert "unlisted-variant-99" in found[1].why
+            several = (
+                len(
+                    {
+                        r.id
+                        for r in table.rows
+                        for m in r.members
+                        if (m.tool, m.tool_id) == (member.tool, member.tool_id)
+                    }
+                )
+                > 1
+            )
+            if several:
+                assert found is None, (row.id, member)
+            else:
+                assert found is not None, (row.id, member)
+                assert found[1].strength == "perhaps"
+                assert found[1].guess
+                assert "unlisted-variant-99" in found[1].why
 
 
 def test_command_injection_of_both_tools_is_joined_with_the_variants_the_tools_write() -> None:
@@ -284,7 +299,7 @@ def test_more_than_twenty_variants_of_one_place_are_named(monkeypatch: pytest.Mo
     assert len(outcome.perhaps) == 3
 
 
-def test_a_zap_get_result_whose_name_is_not_in_its_query_is_not_a_query_parameter() -> None:
+def test_a_zap_get_result_whose_name_is_not_in_its_query_is_a_doubt() -> None:
     zap_claim = claim(
         "zap", "40018", at="https://shop.test:8443/item?other=1", names=("b_id",), method="GET"
     )
@@ -298,7 +313,7 @@ def test_a_zap_get_result_whose_name_is_not_in_its_query_is_not_a_query_paramete
     outcome = run(zap_claim, nuclei_claim)
     assert not joined(outcome, zap_claim, nuclei_claim)
     assert outcome.perhaps
-    assert "name is missing" in outcome.perhaps[0].reason
+    assert "cookie or a parameter" in outcome.perhaps[0].reason
 
 
 def test_a_row_about_the_origin_ignores_the_query_of_the_page() -> None:

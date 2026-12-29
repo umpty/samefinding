@@ -12,6 +12,7 @@ MAX_PORT = 65535
 DEFAULT_PORTS = {"http": 80, "https": 443, "ftp": 21, "ssh": 22}
 _UNRESERVED = re.compile(r"%([0-9A-Fa-f]{2})")
 _CONTROL = re.compile(r"[\x00-\x20\x7f-\x9f]")
+_NAME_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 _HOST_NAME = re.compile(r"^[a-z0-9_]([a-z0-9_.-]*[a-z0-9_])?$")
 
 
@@ -103,8 +104,10 @@ def _query(query: str) -> tuple[tuple[str, str], ...]:
         name, separator, value = piece.partition("=")
         if not separator:
             seen.setdefault(NAMELESS, _digest(piece))
-        elif name and len(name) <= MAX_QUERY_NAME:
-            seen.setdefault(name, _digest(value))
+        else:
+            decoded = unquote_plus(name)
+            if decoded and len(decoded) <= MAX_QUERY_NAME and not _NAME_CONTROL.search(decoded):
+                seen.setdefault(decoded, _digest(value))
     return tuple(sorted(seen.items()))[:MAX_QUERY_PARAMS]
 
 
