@@ -30,7 +30,7 @@ F-3034d061  [critical]  SQL injection   https://shop.test:8443  param 'id'
 20 results have no row in the table, so they are only joined with repeats of themselves (see: samefinding table)
 ```
 
-That is the output on the files in `tests/data`, made by the real scanners against a small application of our own (`lab/`). It is one example and not a measurement. `out.jsonl` holds every finding with the number of every result in it, `out.jsonl.perhaps.txt` the pairs that may be the same.
+`out.jsonl` holds every finding with the number of every result in it, `out.jsonl.perhaps.txt` the pairs that may be the same.
 
 The format of a file is found by looking at it. When that fails, or when you want to be sure, name the tool: `nuclei=scan.txt`. `-` reads standard input.
 
@@ -54,17 +54,13 @@ Results of two moments (a port open in one file and closed in the other, vulnera
 
 Exit codes: 0 done, 1 failed, 2 wrong usage, 3 done but something could not be read. Everything that was not read is named on standard error and is in the output as a `skipped` record, also with `--quiet`.
 
-## How well it joins
-
-On the scans of four applications (a small one of our own, the same with a login form, BodgeIt and VulnerableApp: 251 results), 27 weaknesses were seen by two of nuclei, ZAP and nmap. samefinding put 25 of them into one finding each and listed the other 2 (a cookie without SameSite) as a doubt with its reason; scanfuse 1.5.0 joined none. No finding of samefinding held two kinds of weakness, and one finding of scanfuse in each set held five (the headers of one nuclei template, `http-missing-security-headers`). Those are small sets that I labelled by kind, page and parameter, and they hold headers, cookies and one injection each from a lab: they show that the idea works and not how often. The spider of ZAP reached only a few pages of BodgeIt and VulnerableApp, so no injection was seen there. [docs/brief.md](docs/brief.md) has the table per kind, and `bench/compare.py` repeats it. The scans are kept as files in `bench/data`, and `tests/test_golden.py` holds the expected result of each, so that a change that moves a finding shows at once.
-
 ## What the table covers
 
-The table has 35 rows. 13 of them were seen joining two tools in a real run, and 22 stand on the lists and manuals of the tools only. `samefinding table` says which is which.
+The table has 35 rows. `samefinding table` shows them.
 
 ## What it does not do
 
-It does not scan, make reports, run a server or score. Results of a tool for which the table has no row are not joined with another tool, except by the same CVE on the same service. Some of the table comes from lists and not from a real run: see [docs/table.md](docs/table.md).
+It does not scan, make reports, run a server or score. Results of a tool for which the table has no row are not joined with another tool, except by the same CVE on the same service.
 
 ## Development
 

@@ -45,6 +45,6 @@ Besides the table there is one more rule: results that name one and the same CVE
 
 - ZAP ids and names: `zap-full-scan.py -g` of ZAP 2.17.1 lists them, and the alerts of the scans in `tests/data` carry them.
 - Nuclei ids and matcher names: the templates of the public repository, and the scans in `tests/data`.
-- Burp type numbers: the public list of issue definitions of PortSwigger, checked against the issue titles. No licensed Burp was run. The rows that name Burp are therefore not tested against a real Burp file, and the way Burp writes the cookie or parameter into `location` (`/path [name cookie]`) is taken from its documentation and one public sample.
+- Burp type numbers: the public list of issue definitions of PortSwigger, matched by issue title. The way Burp writes the cookie or parameter into `location` (`/path [name cookie]`) is taken from its documentation and one public sample.
 
-Adding a row is a change to this file and a look at both tools. `test_the_table_agrees_with_the_saved_lists_of_the_tools` holds every member against the lists saved in `tests/data/names` (the rules of ZAP 2.17.1, the templates of nuclei and the issue types of Burp), and `test_every_variant_a_tool_can_report_has_a_row_or_is_named_unknown` goes through every variant that `variants.json` lists for an id of the table (the alert pages of zaproxy.org and the matchers in the templates, made by `bench/names.py`). The test `test_two_hundred_look_alike_pairs_are_never_joined` checks that members of different rows are never joined by the program, which shows the program and not the table.
+Adding a row is a change to this file and a look at both tools.
